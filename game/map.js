@@ -20,12 +20,14 @@ const CAP = '#f3ead8';
 
 // Rooms wrap around the house in the order the camera pans through them, ending out front in the yard before
 // the front door. Upstairs rooms float one storey up over the back of the house, clear of the ground floor's
-// walls; the bedroom's closet juts out past the house's right side. The attic floats another storey up, over the landing.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3], landing: [0, 0], bedroom: [1, 0], closet: [2, 0], attic: [0, 0] };
-const COLS = Math.max(...Object.values(CELLS).map(([col]) => col)) + 1;
+// walls; the bedroom's closet juts out past the house's right side and the book nook sits one row further
+// back, behind the landing. The attic floats another storey up, over the bedroom, clear of the book nook.
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3], landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], attic: [1, 0] };
 const STOREY = 760; // height of a floor above the one below, in the exploded view
 const SLAB = 24; // thickness of an upstairs floor
 const BEDROOM_FOOT = 574; // scene y where the bed's legs meet the floor
+const NOOK_FOOT = 522; // scene y where the armchair and side table meet the floor
+const NOOK_TABLE_Y = 444; // scene y of the book nook's side table top
 const FORM_FOOT = 536; // scene y where the closet's dress form podium meets the floor
 const FORM_DEPTH = 150; // how far the dress form stands in front of the closet's back wall
 const STEP_H = PORCH.step.foot - PORCH.step.front; // the doorstep's step and landing each rise one riser
@@ -36,12 +38,13 @@ const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * 
 const originOf = ([col, row], level = 0) => project(col * VIEW_W, row * DEPTH, level * STOREY);
 
 const TOTAL_DEPTH = (ROWS - 1) * DEPTH + FRONT_DEPTH;
-const TOP_LEVEL = Math.max(...SCENES.map((s) => s.floor ?? 0));
+// Every room's back wall: its top left corner sets the top of the map, its foot on the right the right edge.
+const BACKS = SCENES.map((s) => ({ col: CELLS[s.id][0], row: CELLS[s.id][1], level: s.floor ?? 0 }));
 const VIEW = {
   x: project(0, TOTAL_DEPTH)[0] - 40,
-  y: project(0, 0, TOP_LEVEL * STOREY + WALL)[1] - 40,
+  y: Math.min(...BACKS.map((b) => project(b.col * VIEW_W, b.row * DEPTH, b.level * STOREY + WALL)[1])) - 40,
 };
-VIEW.w = Math.ceil(project(COLS * VIEW_W, 0)[0] + 40 - VIEW.x);
+VIEW.w = Math.ceil(Math.max(...BACKS.map((b) => project((b.col + 1) * VIEW_W, b.row * DEPTH)[0])) + 40 - VIEW.x);
 VIEW.h = Math.ceil(project(2 * VIEW_W, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
 
 // ---------- primitives (all in a room's own coordinates) ----------
@@ -113,6 +116,9 @@ ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   attic: (s) => upright(20, cutout(s, 'gable', [0, 60, 400, 472], ['art-attic', 'l-accents'])),
+  // Bookcases stand against the back wall; the armchair and the lamp's side table stand out in the room.
+  booknook: (s) => `${[10, 268].map((x) => block(x, 0, 0, 122, 26, WALL, '#6b4226')).join('')}${upright(26, cutout(s, 'cases', [0, 60, 400, 472], ['l-shelftrims', 'l-accents'], ['art-booknook-cases']))}
+${upright(80, cutout(s, 'chair', [108, 300, 372, 528], ['l-throws'], ['art-booknook-front']), NOOK_FOOT)}`,
   closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
@@ -131,6 +137,7 @@ function restingPlace(scene, x, y) {
   switch (scene.id) {
     case 'stairs': return [52, z];
     case 'landing': return [30, z];
+    case 'booknook': return y === NOOK_TABLE_Y ? [80, NOOK_FOOT - y] : [26, z];
     case 'kitchen': return y > 250 ? [36, 166] : [10, z];
     case 'dining': return [28, z];
     case 'powder':

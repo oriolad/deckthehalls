@@ -1,5 +1,6 @@
-// The full decoration catalog: holiday items plus the kitchen, dining room, photo corner, powder room, bedroom, closet and front door collections.
+// The full decoration catalog: holiday items plus the kitchen, dining room, photo corner, powder room, bedroom, closet, book nook and front door collections.
 import { BEDROOM_CATEGORIES, BEDROOM_ITEMS } from './bedroom.js';
+import { BOOKNOOK_CATEGORIES, BOOKNOOK_ITEMS } from './booknook.js';
 import { CLOSET_CATEGORIES, CLOSET_ITEMS } from './closet.js';
 import { DINING_CATEGORIES, DINING_ITEMS } from './dining.js';
 import { CATEGORIES as HOLIDAY_CATEGORIES, ITEMS as HOLIDAY_ITEMS } from './items.js';
@@ -10,5 +11,5 @@ import { POWDER_CATEGORIES, POWDER_ITEMS } from './powder.js';
 
 // Room-specific tabs come before the shared Christmas tabs (figurines onwards) in each room's tray.
 const at = HOLIDAY_CATEGORIES.findIndex((c) => c.id === 'figures');
-export const CATEGORIES = [...HOLIDAY_CATEGORIES.slice(0, at), ...KITCHEN_CATEGORIES, ...DINING_CATEGORIES, ...PHOTO_CATEGORIES, ...POWDER_CATEGORIES, ...BEDROOM_CATEGORIES, ...CLOSET_CATEGORIES, ...PORCH_CATEGORIES, ...HOLIDAY_CATEGORIES.slice(at)];
-export const ITEMS = { ...HOLIDAY_ITEMS, ...Object.fromEntries([...KITCHEN_ITEMS, ...DINING_ITEMS, ...PHOTO_ITEMS, ...POWDER_ITEMS, ...BEDROOM_ITEMS, ...CLOSET_ITEMS, ...PORCH_ITEMS].map((it) => [it.id, it])) };
+export const CATEGORIES = [...HOLIDAY_CATEGORIES.slice(0, at), ...KITCHEN_CATEGORIES, ...DINING_CATEGORIES, ...PHOTO_CATEGORIES, ...POWDER_CATEGORIES, ...BEDROOM_CATEGORIES, ...CLOSET_CATEGORIES, ...BOOKNOOK_CATEGORIES, ...PORCH_CATEGORIES, ...HOLIDAY_CATEGORIES.slice(at)];
+export const ITEMS = { ...HOLIDAY_ITEMS, ...Object.fromEntries([...KITCHEN_ITEMS, ...DINING_ITEMS, ...PHOTO_ITEMS, ...POWDER_ITEMS, ...BEDROOM_ITEMS, ...CLOSET_ITEMS, ...BOOKNOOK_ITEMS, ...PORCH_ITEMS].map((it) => [it.id, it])) };
