@@ -19,8 +19,10 @@ const BASE = 40;
 const CAP = '#f3ead8';
 
 // Rooms wrap around the house in the order the camera pans through them; the front yard fills the last cell.
-// Upstairs rooms float one storey up over the back of the house, clear of the ground floor's walls.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], bedroom: [0, 0], closet: [1, 0] };
+// Upstairs rooms float one storey up over the back of the house, clear of the ground floor's walls; the
+// bedroom's closet juts out past the house's right side.
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], landing: [0, 0], bedroom: [1, 0], closet: [2, 0] };
+const COLS = Math.max(...Object.values(CELLS).map(([col]) => col)) + 1;
 const YARD = [1, 3];
 const STOREY = 760; // height of a floor above the one below, in the exploded view
 const SLAB = 24; // thickness of an upstairs floor
@@ -38,7 +40,7 @@ const VIEW = {
   x: project(0, TOTAL_DEPTH)[0] - 40,
   y: project(0, 0, TOP_LEVEL * STOREY + WALL)[1] - 40,
 };
-VIEW.w = Math.ceil(project(2 * VIEW_W, 0)[0] + 40 - VIEW.x);
+VIEW.w = Math.ceil(project(COLS * VIEW_W, 0)[0] + 40 - VIEW.x);
 VIEW.h = Math.ceil(project(2 * VIEW_W, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
 
 // ---------- primitives (all in a room's own coordinates) ----------
@@ -106,6 +108,8 @@ ${block(18, 0, 0, 100, 40, 134, '#6b4226')}${block(290, 0, 0, 96, 40, 330, '#6b4
 ${upright(40, cutout(s, 'sideboard', [12, 336, 124, 462], [], ['art-dining-wall']))}${upright(40, cutout(s, 'hutch', [284, 138, 392, 462], [], ['art-dining-wall']))}
 ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
+  // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
+  landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
@@ -123,6 +127,7 @@ function restingPlace(scene, x, y) {
   const z = WALL_FOOT - y;
   switch (scene.id) {
     case 'stairs': return [52, z];
+    case 'landing': return [30, z];
     case 'kitchen': return y > 250 ? [36, 166] : [10, z];
     case 'dining': return [28, z];
     case 'powder':
