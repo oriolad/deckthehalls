@@ -107,7 +107,9 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav b { font-size: 22px; line-height: 1; }
 .nav-next { right: 0; border-radius: 999px 0 0 999px; padding-right: 8px; }
 .nav-prev { left: 0; border-radius: 0 999px 999px 0; padding-left: 8px; }
-.nav-floor { top: 10px; left: 50%; border-radius: 999px; padding: 6px 14px 6px 10px; min-height: 40px; transform: translateX(-50%); }
+.nav-floor { left: 50%; border-radius: 999px; padding: 6px 14px 6px 10px; min-height: 40px; transform: translateX(-50%); }
+.nav-up { top: 10px; }
+.nav-down { top: auto; bottom: 12px; }
 .nav-floor b { font-size: 13px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 

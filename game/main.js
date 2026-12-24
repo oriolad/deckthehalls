@@ -71,6 +71,7 @@ const LANDING_HINT = 'Tap to add · drag onto a shelf, the hall table or the flo
 const CLOSET_HINT = 'Tap to add · drag onto a shelf, the dresser or the floor';
 const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the floor';
 const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
+const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -125,6 +126,7 @@ const HINTS = {
   accessories: CLOSET_HINT,
   closetdecor: CLOSET_HINT,
   'closet.figures': CLOSET_HINT,
+  'attic.figures': ATTIC_HINT,
   'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
   roofline: 'Tap to string lights along the roof',
   doordecor: 'Tap to dress the front door',
@@ -159,7 +161,8 @@ const boxBtn = $('#box');
 const revealEl = $('#reveal');
 const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
-const floorBtn = $('#nav-floor');
+const upBtn = $('#nav-up');
+const downBtn = $('#nav-down');
 const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
 const roomUI = $('#roomui');
 const roomBtn = $('#room-btn');
@@ -167,7 +170,7 @@ const roomBtn = $('#room-btn');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', porch: 'doordecor' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', porch: 'doordecor', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -350,12 +353,10 @@ function panBy(dir) {
   if (to) panTo(to.id);
 }
 
-/** The other end of the stairs from the current room: [scene id, going up?], or null. */
-function floorLink() {
+/** The rooms a floor up and a floor down from the current one (ids, or undefined): a room is reached `via` the one below it. */
+function floorLinks() {
   const here = SCENE[state.scene];
-  if (here.via) return [here.via, false];
-  const up = SCENES.find((s) => s.via === here.id);
-  return up ? [up.id, true] : null;
+  return { up: SCENES.find((s) => s.via === here.id)?.id, down: here.via };
 }
 
 function renderNav() {
@@ -364,20 +365,17 @@ function renderNav() {
     btn.hidden = !to;
     if (to) btn.querySelector('span').textContent = to.name;
   }
-  const link = floorLink();
-  floorBtn.hidden = !link;
-  if (link) {
-    floorBtn.querySelector('b').textContent = link[1] ? '▲' : '▼';
-    floorBtn.querySelector('span').textContent = link[1] ? `Upstairs · ${SCENE[link[0]].name}` : 'Downstairs';
-  }
+  const { up, down } = floorLinks();
+  upBtn.hidden = !up;
+  downBtn.hidden = !down;
+  if (up) upBtn.querySelector('span').textContent = `Upstairs · ${SCENE[up].name}`;
+  if (down) downBtn.querySelector('span').textContent = `Downstairs · ${SCENE[down].name}`;
 }
 
 prevBtn.addEventListener('tap', () => panBy(-1));
 nextBtn.addEventListener('tap', () => panBy(1));
-floorBtn.addEventListener('tap', () => {
-  const link = floorLink();
-  if (link) panTo(link[0]);
-});
+upBtn.addEventListener('tap', () => panTo(floorLinks().up));
+downBtn.addEventListener('tap', () => panTo(floorLinks().down));
 // Doorways in the scenes lead to other rooms.
 svg.addEventListener('tap', (e) => {
   const exit = e.target.closest('.exit');
@@ -1185,8 +1183,8 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     panBy(e.key === 'ArrowLeft' ? -1 : 1);
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    const link = floorLink();
-    if (link && link[1] === (e.key === 'ArrowUp')) panTo(link[0]);
+    const to = floorLinks()[e.key === 'ArrowUp' ? 'up' : 'down'];
+    if (to) panTo(to);
   } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.exit')) {
     e.preventDefault();
     panTo(e.target.closest('.exit').dataset.room);

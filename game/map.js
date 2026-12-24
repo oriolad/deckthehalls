@@ -21,8 +21,8 @@ const CAP = '#f3ead8';
 // Rooms wrap around the house in the order the camera pans through them, ending out front in the yard before
 // the front door. Upstairs rooms float one storey up over the back of the house, clear of the ground floor's
 // walls; the bedroom's closet juts out past the house's right side and the book nook sits one row further
-// back, behind the landing.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3], landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1] };
+// back, behind the landing. The attic floats another storey up, over the bedroom, clear of the book nook.
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3], landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], attic: [1, 0] };
 const STOREY = 760; // height of a floor above the one below, in the exploded view
 const SLAB = 24; // thickness of an upstairs floor
 const BEDROOM_FOOT = 574; // scene y where the bed's legs meet the floor
@@ -115,6 +115,7 @@ ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
   landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
+  attic: (s) => upright(20, cutout(s, 'gable', [0, 60, 400, 472], ['art-attic', 'l-accents'])),
   // Bookcases stand against the back wall; the armchair and the lamp's side table stand out in the room.
   booknook: (s) => `${[10, 268].map((x) => block(x, 0, 0, 122, 26, WALL, '#6b4226')).join('')}${upright(26, cutout(s, 'cases', [0, 60, 400, 472], ['l-shelftrims', 'l-accents'], ['art-booknook-cases']))}
 ${upright(80, cutout(s, 'chair', [108, 300, 372, 528], ['l-throws'], ['art-booknook-front']), NOOK_FOOT)}`,
@@ -143,6 +144,7 @@ function restingPlace(scene, x, y) {
       if (y === 328) return [60, 164]; // toilet tank
       return y === 340 ? [38, 140] : [10, z];
     case 'closet': return y === 350 ? [15, 120] : [10, z]; // dresser top, or a wardrobe shelf
+    case 'attic': return [20, z]; // trunk lid or the top box
     default: return [60, z];
   }
 }

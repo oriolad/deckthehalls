@@ -5,7 +5,15 @@ import { ART_SPOTS, CHANDELIERS, CHANDELIER_ARMS, PORCH, RUG_SPOTS, SCENES, VIEW
 
 const INDOOR = SCENES.filter((s) => !s.outdoor).map((s) => s.id);
 const OUTDOOR = SCENES.filter((s) => s.outdoor).map((s) => s.id);
-const W = Math.max(...SCENES.filter((s) => !s.outdoor).map((s) => s.x)) + VIEW_W; // the walls and floors end with the house
+// The walls and floors run along each unbroken stretch of indoor rooms [x0, x1]; outdoor scenes and the gaps kept
+// around them stay clear.
+const SPANS = SCENES.reduce((spans, s) => {
+  if (s.outdoor) return spans;
+  const last = spans.at(-1);
+  if (last?.[1] === s.x) last[1] += VIEW_W;
+  else spans.push([s.x, s.x + VIEW_W]);
+  return spans;
+}, []);
 const WALL_H = 470;
 const FLOOR_Y = 470;
 const FLOOR_H = 150;
@@ -684,7 +692,7 @@ export const ROOM_PARTS = [
   {
     id: 'floor', name: 'Floor', perScene: true, scenes: INDOOR, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
-    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' } },
+    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, attic: { style: 'rustic', color: '#8a6a4a' } },
   },
   {
     id: 'rug', name: 'Rug', perScene: true, scenes: INDOOR, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
@@ -731,7 +739,7 @@ export const optionOf = (part, v) => part.options.find((o) => o.id === v.style);
 
 export function wallMarkup(v) {
   const opt = optionOf(ROOM_PART.wall, v);
-  return `${surface(opt, v.color, v.accent, 'room-wp', 0, 0, W, WALL_H)}<rect width="${W}" height="${WALL_H}" fill="url(#wall-shade)"/>`;
+  return SPANS.map(([x0, x1], i) => `${surface(opt, v.color, v.accent, `room-wp-${i}`, x0, 0, x1 - x0, WALL_H)}<rect x="${x0}" width="${x1 - x0}" height="${WALL_H}" fill="url(#wall-shade)"/>`).join('');
 }
 
 /** Each room's floor in its own segment, with a threshold line where two rooms meet. */
@@ -741,8 +749,8 @@ export function floorMarkup(floors) {
     const seam = sc.x > 0 ? `<rect x="${sc.x - 1.5}" y="${FLOOR_Y}" width="3" height="${FLOOR_H}" fill="#000" opacity=".2"/>` : '';
     return surface(optionOf(ROOM_PART.floor, v), v.color, v.accent, `room-fl-${sc.id}`, sc.x, FLOOR_Y, VIEW_W, FLOOR_H) + seam;
   }).join('');
-  return `${segments}<rect y="${FLOOR_Y}" width="${W}" height="${FLOOR_H}" fill="url(#floor-shade)"/>
-<rect y="460" width="${W}" height="12" fill="#e8dcc8"/><rect y="470" width="${W}" height="2" fill="#000" opacity=".2"/>`;
+  return `${segments}${SPANS.map(([x0, x1]) => `<rect x="${x0}" y="${FLOOR_Y}" width="${x1 - x0}" height="${FLOOR_H}" fill="url(#floor-shade)"/>
+<rect x="${x0}" y="460" width="${x1 - x0}" height="12" fill="#e8dcc8"/><rect x="${x0}" y="470" width="${x1 - x0}" height="2" fill="#000" opacity=".2"/>`).join('')}`;
 }
 
 export function rugsMarkup(rugs) {
