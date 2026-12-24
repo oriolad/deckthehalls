@@ -109,7 +109,7 @@ ${upright(40, cutout(s, 'sideboard', [12, 336, 124, 462], [], ['art-dining-wall'
 ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
   // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
-  landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['art-landing', 'l-accents']))}`,
+  landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
