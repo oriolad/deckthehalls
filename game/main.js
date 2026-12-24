@@ -2,6 +2,7 @@ import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
 import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
   DEFAULT_SPOT,
@@ -23,7 +24,6 @@ import {
   sceneMarkup,
 } from './scene.js';
 
-const STORE_KEY = 'deck-the-tree:v1';
 const PER_BOX = 3;
 const PAN_MS = 750;
 const SWIPE_PX = 60;
@@ -137,7 +137,8 @@ const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#r
 const roomUI = $('#roomui');
 const roomBtn = $('#room-btn');
 
-const state = load();
+const state = load(null);
+let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
   tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding' },
   selected: null,
@@ -153,17 +154,14 @@ const ui = {
 
 // ---------- persistence ----------
 
-function load() {
-  const fresh = { unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT };
-  let saved;
-  try {
-    saved = JSON.parse(localStorage.getItem(STORE_KEY));
-  } catch {
-    return fresh; // corrupt save: start over
-  }
+/** Game state from a save, or a fresh game when the save is missing or unusable. */
+function load(saved) {
+  const name = typeof saved?.name === 'string' ? saved.name : '';
+  const fresh = { name, unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT };
   if (!saved || !Array.isArray(saved.items) || !Array.isArray(saved.unlocked)) return fresh;
   const layout = saved.layout ?? 1;
   return {
+    name,
     unlocked: saved.unlocked.filter((id) => ITEMS[id]),
     // Re-fit saved positions so items follow furniture that has moved since they were placed.
     items: saved.items
@@ -182,7 +180,11 @@ function load() {
   };
 }
 
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+function save() {
+  if (!gameId) return;
+  state.played = Date.now();
+  writeGame(gameId, state);
+}
 
 // ---------- taps ----------
 
@@ -989,7 +991,147 @@ $('#unbox-again').addEventListener('tap', () => openUnbox(ui.unbox.cat));
 $('#unbox-close').addEventListener('tap', closeUnbox);
 $('#unbox-x').addEventListener('tap', closeUnbox);
 
+// ---------- start menu ----------
+
+const startEl = $('#start');
+const startHome = $('#start-home');
+const startNew = $('#start-new');
+const savedList = $('#saved-list');
+const nameInput = $('#game-name');
+const diceBtn = $('#dice');
+const finePointer = matchMedia('(pointer: fine)');
+const PIPS = {
+  1: [[12, 12]],
+  2: [[7.5, 7.5], [16.5, 16.5]],
+  3: [[7.5, 7.5], [12, 12], [16.5, 16.5]],
+  4: [[7.5, 7.5], [16.5, 7.5], [7.5, 16.5], [16.5, 16.5]],
+  5: [[7.5, 7.5], [16.5, 7.5], [12, 12], [7.5, 16.5], [16.5, 16.5]],
+  6: [[7.5, 7], [16.5, 7], [7.5, 12], [16.5, 12], [7.5, 17], [16.5, 17]],
+};
+const HOUSE_ICON = `<svg viewBox="0 0 40 36" aria-hidden="true"><path d="M4 17 20 4l16 13" fill="none" stroke="#fff8ec" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 15v18h24V15L20 6Z" fill="var(--wall)"/><rect x="16.5" y="22" width="7" height="11" rx="1" fill="#fff8ec" opacity=".85"/>
+<path d="M8 15 20 6l12 9" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="13.5" r="2.2" fill="#e8b931"/></svg>`;
+const TRASH_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const DAY = 864e5;
+
+function playedWhen(t) {
+  if (!t) return '';
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Swap the house on screen for another game's (or a blank one when `id` is null). */
+function enterGame(id, saved) {
+  gameId = id;
+  Object.assign(state, load(saved));
+  ui.selected = null;
+  ui.roomOpen = false;
+  setCam(SCENE[state.scene].x);
+  renderRoom();
+  renderScene();
+  renderPanel();
+  renderNav();
+}
+
+function renderSaved() {
+  const games = listGames();
+  $('#saved-head').hidden = !games.length;
+  savedList.innerHTML = games
+    .map(({ id, data }) => {
+      const name = esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
+      const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
+      const when = playedWhen(data.played);
+      const now = id === gameId ? '<em>Playing now</em>' : '';
+      return `<li><button class="save-open" data-open="${esc(id)}"><span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+<span class="save-text"><b>${name}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span></button>
+<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${name}">${TRASH_ICON}</button></li>`;
+    })
+    .join('');
+}
+
+function showNewGame(on) {
+  startHome.hidden = on;
+  startNew.hidden = !on;
+  if (!on) return;
+  nameInput.value = '';
+  // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
+  if (finePointer.matches) nameInput.focus();
+}
+
+function openStart() {
+  if (ui.panning || ui.drag) return;
+  if (ui.selected) select(null);
+  renderSaved();
+  showNewGame(false);
+  $('#start-x').hidden = !gameId;
+  startEl.hidden = false;
+}
+
+function closeStart() {
+  nameInput.blur();
+  startEl.hidden = true;
+}
+
+function startPlaying(id, saved) {
+  enterGame(id, saved);
+  save();
+  closeStart();
+  if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);
+}
+
+function rollDice() {
+  const taken = listGames().map((g) => g.data.name);
+  nameInput.value = randomName([...taken, nameInput.value]);
+  const face = 1 + Math.floor(Math.random() * 6);
+  diceBtn.querySelector('.pips').innerHTML = PIPS[face].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9"/>`).join('');
+  diceBtn.classList.remove('roll');
+  void diceBtn.offsetWidth; // restart the tumble when rolled again mid-spin
+  diceBtn.classList.add('roll');
+}
+
+function createGame() {
+  const name = nameInput.value.trim() || randomName(listGames().map((g) => g.data.name));
+  startPlaying(newGameId(), { name });
+}
+
+$('#menu-btn').addEventListener('tap', openStart);
+$('#start-x').addEventListener('tap', closeStart);
+$('#new-game').addEventListener('tap', () => showNewGame(true));
+$('#new-back').addEventListener('tap', () => showNewGame(false));
+$('#new-start').addEventListener('tap', createGame);
+diceBtn.addEventListener('tap', rollDice);
+diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
+nameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') createGame();
+});
+savedList.addEventListener('tap', (e) => {
+  const open = e.target.closest('[data-open]');
+  const del = e.target.closest('[data-del]');
+  if (open) {
+    const saved = readGame(open.dataset.open);
+    if (saved) startPlaying(open.dataset.open, saved);
+  } else if (del) {
+    const name = del.closest('li').querySelector('b').textContent;
+    if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
+    deleteGame(del.dataset.del);
+    if (del.dataset.del === gameId) {
+      enterGame(null, null);
+      $('#start-x').hidden = true;
+    }
+    renderSaved();
+  }
+});
+
 window.addEventListener('keydown', (e) => {
+  if (!startEl.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!startNew.hidden) showNewGame(false);
+    else if (gameId) closeStart();
+    return;
+  }
   if (e.key === 'Escape') {
     if (!mapModal.hidden) closeMap();
     else if (!photoModal.hidden) closePhoto();
@@ -1016,4 +1158,4 @@ renderRoom();
 renderScene();
 renderPanel();
 renderNav();
-if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);
+openStart();
