@@ -11,6 +11,7 @@
 </head>
 <body>
 <header>
+  <button id="menu-btn" class="ghost icon" aria-label="Main menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   <h1><svg class="logo" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2 L21 22 H3Z" fill="#3aa25c"/><rect x="10" y="22" width="4" height="5" fill="#8a5a36"/><circle cx="12" cy="3" r="2.6" fill="#e8b931"/><circle cx="9" cy="14" r="1.6" fill="#d62839"/><circle cx="15" cy="18" r="1.6" fill="#8fd6f5"/></svg><span class="title">Deck the Halls</span></h1>
   <span id="progress"></span>
   <button id="map-btn" class="ghost icon" aria-label="House map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M5.5 15H12M12 10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -110,6 +111,31 @@
     <h2>Our House</h2>
     <p>Tap a room to go there</p>
     <div id="map-view"></div>
+  </div>
+</div>
+
+<div id="start" class="modal">
+  <div class="start-card">
+    <button id="start-x" class="modal-x" aria-label="Back to my house" hidden>✕</button>
+    <svg class="start-logo" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2 L21 22 H3Z" fill="#3aa25c"/><rect x="10" y="22" width="4" height="5" fill="#8a5a36"/><circle cx="12" cy="3" r="2.6" fill="#e8b931"/><circle cx="9" cy="14" r="1.6" fill="#d62839"/><circle cx="15" cy="18" r="1.6" fill="#8fd6f5"/><circle cx="13.5" cy="9.5" r="1.3" fill="#fff8ec"/></svg>
+    <h2>Deck the Halls</h2>
+    <div id="start-home">
+      <button id="new-game" class="chip primary start-big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>New game</button>
+      <h3 id="saved-head">Saved games</h3>
+      <ul id="saved-list"></ul>
+    </div>
+    <div id="start-new" hidden>
+      <h3>Name your house</h3>
+      <div class="name-row">
+        <input id="game-name" type="text" maxlength="30" placeholder="Type a name…" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="House name">
+        <button id="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g class="pips" fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+      </div>
+      <p class="start-hint">Can’t type yet? Tap the dice!</p>
+      <div class="modal-actions">
+        <button id="new-back" class="chip">Back</button>
+        <button id="new-start" class="chip primary">Start decorating!</button>
+      </div>
+    </div>
   </div>
 </div>
 
