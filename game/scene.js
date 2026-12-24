@@ -1,0 +1,754 @@
+// Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
+import { ITEM_DEFS } from './items.js';
+
+export const VIEW_W = 400;
+export const VIEW_H = 620;
+const M = 400; // x offset of the mantel scene
+const S = 800; // x offset of the staircase scene
+const K = 1200; // x offset of the kitchen scene
+const D = 1600; // x offset of the dining room scene
+const P = 2000; // x offset of the photo corner scene
+const B = 2400; // x offset of the powder room scene
+const BD = 2800; // x offset of the bedroom scene
+
+export const SCENES = [
+  { id: 'tree', name: 'Tree', x: 0 },
+  { id: 'mantel', name: 'Mantel', x: M },
+  { id: 'stairs', name: 'Staircase', x: S },
+  { id: 'kitchen', name: 'Kitchen', x: K },
+  { id: 'dining', name: 'Dining Room', x: D },
+  { id: 'photo', name: 'Photo Corner', x: P },
+  { id: 'powder', name: 'Powder Room', x: B },
+  { id: 'bedroom', name: 'Bedroom', x: BD },
+];
+const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
+
+/** Which scene a world x coordinate belongs to. */
+export const sceneAt = (x) => SCENES.findLast((s) => x >= s.x).id;
+
+/** Windows the room styling can dress (curtains reach `floor`). */
+export const WINDOWS = [
+  { scene: 'tree', x0: 24, x1: 116, top: 46, bottom: 174, floor: 468, arch: false },
+  { scene: 'stairs', x0: S + 30, x1: S + 120, top: 60, bottom: 230, floor: 468, arch: true },
+  { scene: 'kitchen', x0: K + 150, x1: K + 250, top: 70, bottom: 190, floor: 292, arch: false },
+  { scene: 'dining', x0: D + 150, x1: D + 250, top: 66, bottom: 252, floor: 468, arch: true },
+  { scene: 'powder', x0: B + 318, x1: B + 368, top: 80, bottom: 210, floor: 294, arch: false },
+  { scene: 'bedroom', x0: BD + 152, x1: BD + 248, top: 74, bottom: 210, floor: 468, arch: false },
+];
+/** Where each scene's rug lies. */
+export const RUG_SPOTS = {
+  tree: { x: 200, y: 574, s: 1 },
+  mantel: { x: M + 200, y: 560, s: 1 },
+  stairs: { x: S + 190, y: 556, s: 0.95 },
+  kitchen: { x: K + 200, y: 566, s: 0.85 },
+  dining: { x: D + 200, y: 552, s: 1.05 },
+  photo: { x: P + 200, y: 566, s: 0.95 },
+  powder: { x: B + 210, y: 548, s: 0.95 },
+  bedroom: { x: BD + 200, y: 566, s: 1 },
+};
+
+/**
+ * Surfaces standing items snap to, per scene: `y` is a single height (a shelf) or a band (a table top or
+ * floor you can arrange things front to back on). Ranges keep wide items on the furniture and in view.
+ */
+const SURFACES = {
+  kitchen: [
+    { x: [K + 296, K + 370], y: [112, 112] }, // upper shelf
+    { x: [K + 296, K + 370], y: [178, 178] }, // lower shelf
+    { x: [K + 162, K + 238], y: [190, 190] }, // window sill
+    { x: [K + 30, K + 370], y: [296, 296] }, // counter
+    { x: [K + 24, K + 376], y: [490, 608] }, // floor
+  ],
+  dining: [
+    { x: [D + 310, D + 366], y: [230, 230] }, // hutch shelf
+    { x: [D + 310, D + 366], y: [308, 308] }, // hutch ledge
+    { x: [D + 38, D + 100], y: [336, 336] }, // sideboard
+    { x: [D + 104, D + 296], y: [448, 484] }, // table top
+    { x: [D + 24, D + 376], y: [580, 608] }, // floor in front of the table
+    { x: [D + 22, D + 44], y: [492, 608] }, // floor left of the table
+    { x: [D + 356, D + 378], y: [492, 608] }, // floor right of the table
+  ],
+  photo: [
+    { x: [P + 56, P + 344], y: [492, 608] }, // studio floor, over the backdrop's sweep (margins keep the sleigh in view)
+  ],
+  powder: [
+    { x: [B + 40, B + 84], y: [244, 244] }, // wall shelf (low enough to clear the nav button)
+    { x: [B + 46, B + 78], y: [328, 328] }, // toilet tank
+    { x: [B + 138, B + 160], y: [340, 340] }, // vanity, left of the sink
+    { x: [B + 260, B + 282], y: [340, 340] }, // vanity, right of the sink
+    { x: [B + 330, B + 356], y: [210, 210] }, // window sill
+    { x: [B + 36, B + 364], y: [502, 608] }, // floor
+  ],
+  bedroom: [
+    { x: [BD + 70, BD + 100], y: [356, 356] }, // left nightstand (beside its lamp)
+    { x: [BD + 300, BD + 330], y: [356, 356] }, // right nightstand
+    { x: [BD + 138, BD + 262], y: [392, 440] }, // on the bed
+    { x: [BD + 24, BD + 376], y: [536, 608] }, // floor in front of the bed
+    { x: [BD + 24, BD + 92], y: [490, 608] }, // floor left of the bed
+    { x: [BD + 308, BD + 376], y: [490, 608] }, // floor right of the bed
+  ],
+};
+// Where new items land: mostly the main surface, sometimes the shelves.
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], bedroom: [2, 2, 2, 0, 1, 3] };
+// Categories too big for the furniture start on the floor of their scene instead.
+const RANDOM_SURFACE_FOR = { bathextras: [5] };
+const SURFACE_CATS = {
+  kitchen: new Set(['teatime', 'pantry', 'treats', 'plants', 'figures']),
+  dining: new Set(['settings', 'centerpieces', 'feast', 'figures']),
+  photo: new Set(['photoprops', 'figures']),
+  powder: new Set(['vanity', 'bathextras', 'figures']),
+  bedroom: new Set(['pillows', 'bedtime', 'figures']),
+};
+const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
+// Bedroom peg rails: pajama hangers hook on anywhere along them.
+const PEG_RAILS = [
+  { x: [BD + 40, BD + 108], y: 112 },
+  { x: [BD + 292, BD + 360], y: 112 },
+];
+function railSpot(x) {
+  const r = x < BD + 200 ? PEG_RAILS[0] : PEG_RAILS[1];
+  return { x: clamp(x, r.x[0], r.x[1]), y: r.y };
+}
+
+/** Snap a standing item onto the closest surface in its scene. */
+function snapSpot(scene, x, y) {
+  const dist = (s) => Math.hypot(Math.max(s.x[0] - x, 0, x - s.x[1]), Math.max(s.y[0] - y, 0, y - s.y[1]));
+  let best = SURFACES[scene][0];
+  for (const s of SURFACES[scene]) if (dist(s) < dist(best)) best = s;
+  return { x: clamp(x, best.x[0], best.x[1]), y: clamp(y, best.y[0], best.y[1]) };
+}
+
+// Dining table outline (world coordinates); tablecloths drape over it.
+export const TABLE = { id: 'scene', backY: 440, frontY: 490, backL: D + 84, backR: D + 316, frontL: D + 64, frontR: D + 336, drop: 526 };
+export const PREVIEW_TABLE = { id: 'pv', backY: -16, frontY: 4, backL: -34, backR: 34, frontL: -44, frontR: 44, drop: 24 };
+/** Chandelier hanging points (centre candle cup) per scene, and the candle cups around it every style keeps. */
+export const CHANDELIERS = {
+  mantel: { x: M + 200, y: 80 },
+  stairs: { x: S + 214, y: 104 },
+  dining: { x: D + 200, y: 118 },
+};
+export const CHANDELIER_ARMS = [[-50, -6], [-25, -2], [0, 0], [25, -2], [50, -6]];
+// Bottom centre of the photo corner's backdrop roll: backdrops and studio lights hang from here.
+const ROLL = { x: P + 200, y: 72 };
+// Bedroom: the duvet's turned-down sheet (centre) and the top of the headboard's arch.
+const DUVET = { x: BD + 200, y: 400 };
+const HEADBOARD = { x: BD + 200, y: 265 };
+
+// Powder room fixtures that decorations dress. The art is drawn around each fixture's centre, so tray
+// previews can show it behind the decoration.
+export const MIRROR = { x: B + 210, y: 186, rx: 56, ry: 78 }; // radii run along the middle of the frame
+export const MIRROR_ART = `<ellipse rx="${MIRROR.rx + 5}" ry="${MIRROR.ry + 5}" fill="#8a6d1c"/><ellipse rx="${MIRROR.rx + 4}" ry="${MIRROR.ry + 4}" fill="#c9a227"/><ellipse rx="${MIRROR.rx}" ry="${MIRROR.ry}" fill="none" stroke="#ecd27a" stroke-width="1.6"/>
+<ellipse rx="${MIRROR.rx - 4}" ry="${MIRROR.ry - 4}" fill="url(#mirror-g)" stroke="#8a6d1c" stroke-width="1"/><path d="M-30 -22L6 -58M-34 0L-14 -20M8 48L32 24" stroke="#fff" stroke-width="3.4" opacity=".35" stroke-linecap="round"/>`;
+const TOWEL_BAR = { x: B + 343, y: 326 };
+export const TOWEL_BAR_ART = '<circle cx="-36" r="5" fill="#a8841c"/><circle cx="36" r="5" fill="#a8841c"/><rect x="-38" y="-2.4" width="76" height="4.8" rx="2.4" fill="#d8b74a"/><rect x="-36" y="-1.6" width="72" height="1.4" rx=".7" fill="#f6e3a1"/>';
+export const LID = { x: B + 62, y: 412, rx: 33, ry: 20 };
+export const LID_ART = `<ellipse cy="4" rx="${LID.rx + 2}" ry="${LID.ry + 1}" fill="#cfd6da"/><ellipse rx="${LID.rx + 1}" ry="${LID.ry}" fill="#fbfcfd" stroke="#c3ccd1" stroke-width="1"/><ellipse cx="-6" cy="-6" rx="17" ry="6" fill="#fff"/>`;
+
+export const APEX = { x: 200, y: 86 };
+const CX = 200;
+
+/**
+ * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
+ * depth-sorted `floor` layer; photo booth props are held up in front of everything.
+ */
+export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'studiolights', 'accents', 'floor', 'booth'];
+
+// Drawn back to front; the bottom tier is widest.
+const TIERS = [
+  { top: 200, bottom: 455, hw: 162 },
+  { top: 130, bottom: 315, hw: 116 },
+  { top: 84, bottom: 200, hw: 72 },
+];
+
+const r1 = (n) => Math.round(n * 10) / 10;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const lerp = ([a, b], t) => a + (b - a) * t;
+const onTree = (cat) => cat === 'ornaments' || cat === 'decor' || cat === 'birds';
+
+// ---------- staircase geometry ----------
+
+/** Steps bottom to top; the flight narrows and sweeps right as it rises (world coordinates). */
+export const STEPS = Array.from({ length: 12 }, (_, i) => {
+  const s = i / 11;
+  const cx = S + 170 + 150 * (1 - Math.cos((s * Math.PI) / 2));
+  const w = 230 - 110 * s;
+  return { cx, w, top: 470 - (i + 1) * 24, h: 24, xl: cx - w / 2, xr: cx + w / 2 };
+});
+const LANDING = STEPS.at(-1);
+const RAIL_RISE = 46; // handrail height above each tread
+const NEWEL_X = STEPS[0].xl + 8;
+export const NEWEL = { x: NEWEL_X, y: 380 }; // top of the newel post cap
+const RAIL_REF = 300; // y of a banister garland hugging the rail; dragging lower deepens its swags
+const SWAG_DEPTH = 36;
+
+/** Centripetal-free Catmull-Rom through points, sampled `seg` times per span. */
+function catmull(points, seg = 12) {
+  const out = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    for (let k = i ? 1 : 0; k <= seg; k++) {
+      const t = k / seg;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3)));
+    }
+  }
+  return out;
+}
+
+// ---------- zones ----------
+
+// Where each category's anchor may sit (world coordinates). Tree ornaments use the tree silhouette instead.
+const ZONES = {
+  garlands: { x: [CX, CX], y: [140, 440] },
+  toppers: { x: [APEX.x, APEX.x], y: [APEX.y, APEX.y] },
+  stockings: { x: [M + 70, M + 318], y: [304, 304] },
+  wreaths: { x: [M + 140, M + 260], y: [110, 210] },
+  runners: { x: [S + 200, S + 200], y: [300, 300] },
+  newel: { x: [NEWEL.x, NEWEL.x], y: [NEWEL.y, NEWEL.y] },
+  tablecloths: { x: [D + 200, D + 200], y: [465, 465] },
+  backdrops: { x: [ROLL.x, ROLL.x], y: [ROLL.y, ROLL.y] },
+  studiolights: { x: [ROLL.x, ROLL.x], y: [ROLL.y, ROLL.y] },
+  mirrortrims: { x: [MIRROR.x, MIRROR.x], y: [MIRROR.y, MIRROR.y] },
+  towels: { x: [TOWEL_BAR.x, TOWEL_BAR.x], y: [TOWEL_BAR.y, TOWEL_BAR.y] },
+  lidcovers: { x: [LID.x, LID.x], y: [LID.y, LID.y] },
+  booth: { x: [P + 30, P + 370], y: [40, 590] },
+  bedding: { x: [DUVET.x, DUVET.x], y: [DUVET.y, DUVET.y] },
+  headboard: { x: [HEADBOARD.x, HEADBOARD.x], y: [HEADBOARD.y, HEADBOARD.y] },
+};
+const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
+// Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth).
+const FLOOR = {
+  tree: { x: [44, 356], y: [508, 608] },
+  mantel: { x: [M + 24, M + 376], y: [484, 608] },
+  stairs: { x: [S + 24, S + 376], y: [496, 608] },
+  photo: { x: [P + 56, P + 344], y: [492, 608] },
+};
+const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
+const SHELF_DROP_Y = 400; // mantel pieces dragged below this leave the shelf for the floor
+const FLOOR_TOP = 470;
+
+function zone(cat, scene, y) {
+  switch (cat) {
+    case 'presents':
+      return FLOOR[scene];
+    case 'figures':
+      return y < SHELF_DROP_Y ? SHELF : FLOOR.mantel;
+    case 'accents':
+      return { x: [SCENE_X[scene] + 20, SCENE_X[scene] + 380], y: [40, 608] };
+    case 'chandelier': {
+      const p = CHANDELIERS[scene];
+      return { x: [p.x, p.x], y: [p.y, p.y] };
+    }
+    case 'mgarlands':
+      if (scene === 'stairs') return { x: [S + 200, S + 200], y: [RAIL_REF, RAIL_REF + SWAG_DEPTH] };
+      if (scene === 'kitchen') return { x: [K + 200, K + 200], y: [36, 200] };
+      if (scene === 'powder') return { x: [B + 200, B + 200], y: [36, 300] };
+      return { x: [M + 200, M + 200], y: [130, 300] };
+    default:
+      return ZONES[cat];
+  }
+}
+
+/** Snap a standing item to the nearest step tread (or the floor below the flight). */
+function stairSpot(x, y) {
+  if (y >= FLOOR_TOP + 8) {
+    const f = FLOOR.stairs;
+    return { x: clamp(x, f.x[0], f.x[1]), y: clamp(y, f.y[0], f.y[1]) };
+  }
+  let best = STEPS[0];
+  for (const s of STEPS) if (Math.abs(s.top - y) < Math.abs(best.top - y)) best = s;
+  return { x: clamp(x, best.xl + 22, best.xr - 16), y: best.top };
+}
+
+/** Where the first item of a category goes in a scene when there is an obvious spot. */
+export const DEFAULT_SPOT = {
+  mantel: { mgarlands: { x: M + 200, y: 300 } },
+  stairs: { mgarlands: { x: S + 200, y: RAIL_REF + 12 } },
+  kitchen: { mgarlands: { x: K + 200, y: 46 } },
+  powder: { mgarlands: { x: B + 200, y: 46 } },
+};
+
+/** Whether an item stands on the floor, steps or furniture (and so is depth-sorted with other standing items). */
+export function isOnFloor(cat, y, scene) {
+  if (cat === 'presents' || onSurfaces(cat, scene)) return true;
+  if (cat === 'figures') return scene === 'stairs' || y >= SHELF_DROP_Y;
+  return cat === 'accents' && y >= FLOOR_TOP;
+}
+
+/** Half-width of the tree silhouette at height y (0 outside the tree). */
+export function treeHalfWidth(y) {
+  let w = 0;
+  for (const t of TIERS) {
+    if (y >= t.top && y <= t.bottom + 4) {
+      w = Math.max(w, (t.hw * (Math.min(y, t.bottom) - t.top)) / (t.bottom - t.top));
+    }
+  }
+  return w;
+}
+
+/** Keep an item's anchor inside the zone its category may use in the given scene. */
+export function constrain(cat, x, y, scene) {
+  if (onTree(cat)) {
+    const cy = clamp(y, 126, 452);
+    const hw = Math.max(0, treeHalfWidth(cy) - 10);
+    return { x: clamp(x, CX - hw, CX + hw), y: cy };
+  }
+  if (cat === 'figures' && scene === 'stairs') return stairSpot(x, y);
+  if (cat === 'pajamas') return railSpot(x);
+  if (onSurfaces(cat, scene)) return snapSpot(scene, x, y);
+  const z = zone(cat, scene, y);
+  return { x: clamp(x, z.x[0], z.x[1]), y: clamp(y, z.y[0], z.y[1]) };
+}
+
+/** A random valid anchor for a category (figurines start on a shelf or step, accents above the floor). */
+export function randomSpot(cat, scene) {
+  if (onTree(cat)) {
+    const y = 120 + Math.random() * 330;
+    return constrain(cat, CX + (Math.random() * 2 - 1) * treeHalfWidth(y), y);
+  }
+  if (cat === 'figures' && scene === 'stairs') {
+    const s = STEPS[Math.floor(Math.random() * STEPS.length)];
+    return stairSpot(lerp([s.xl, s.xr], Math.random()), s.top);
+  }
+  if (cat === 'pajamas') {
+    const r = PEG_RAILS[Math.floor(Math.random() * PEG_RAILS.length)];
+    return railSpot(lerp(r.x, Math.random()));
+  }
+  if (onSurfaces(cat, scene)) {
+    const picks = RANDOM_SURFACE_FOR[cat] ?? RANDOM_SURFACE[scene];
+    const s = SURFACES[scene][picks[Math.floor(Math.random() * picks.length)]];
+    return snapSpot(scene, lerp(s.x, Math.random()), lerp(s.y, Math.random()));
+  }
+  const z =
+    cat === 'figures' ? SHELF
+    : cat === 'accents' ? { x: zone(cat, scene).x, y: [40, 440] }
+    : cat === 'booth' ? { x: ZONES.booth.x, y: BOOTH_START_Y }
+    : zone(cat, scene, 0);
+  return constrain(cat, lerp(z.x, Math.random()), lerp(z.y, Math.random()), scene);
+}
+
+// ---------- paths ----------
+
+/** Points spaced `step` apart along a polyline. */
+export function resample(pts, step) {
+  const out = [pts[0]];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const len = Math.hypot(bx - ax, by - ay);
+    let d = step - carry;
+    while (d <= len) {
+      const t = d / len;
+      out.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+      d += step;
+    }
+    carry = len - (d - step);
+  }
+  return out;
+}
+
+function swoops(p0, p1, count, sag) {
+  const dense = [];
+  for (let s = 0; s < count; s++) {
+    const a = [p0[0] + ((p1[0] - p0[0]) * s) / count, p0[1] + ((p1[1] - p0[1]) * s) / count];
+    const b = [p0[0] + ((p1[0] - p0[0]) * (s + 1)) / count, p0[1] + ((p1[1] - p0[1]) * (s + 1)) / count];
+    const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2];
+    for (let i = s ? 1 : 0; i <= 40; i++) {
+      const t = i / 40;
+      const u = 1 - t;
+      dense.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+    }
+  }
+  return resample(dense, 2);
+}
+
+const RAIL = resample(catmull([...STEPS.map((s) => [s.xl + 8, s.top - RAIL_RISE]), [S + 420, LANDING.top - RAIL_RISE]]), 2);
+const railYAt = (x) => (RAIL.find(([px]) => px >= x) ?? RAIL.at(-1))[1];
+
+/** Swags hung from the banister: anchors every ~60px along the rail; lower y means tighter swags. */
+function banisterPoints(y) {
+  const sag = 2 + (y - RAIL_REF) * 0.7;
+  const anchors = RAIL.filter((_, i) => i % 30 === 0);
+  return anchors.slice(1).flatMap((b, i) => swoops(anchors[i], b, 1, sag));
+}
+
+/** Path for a garland item: draped across the tree, swagged along the mantel / chimney, or hung from the banister. */
+export function garlandPoints(cat, x, y) {
+  if (cat === 'mgarlands') {
+    if (sceneAt(x) === 'stairs') return banisterPoints(y);
+    if (sceneAt(x) === 'kitchen') return swoops([K + 10, y], [K + 390, y], 4, 9);
+    if (sceneAt(x) === 'powder') return swoops([B + 10, y], [B + 390, y], 4, 9);
+    // Low enough and it drapes the whole shelf; higher up it spans the chimney breast.
+    return y >= 262 ? swoops([M + 42, y], [M + 358, y], 3, 12) : swoops([M + 88, y], [M + 312, y], 2, 14);
+  }
+  const yl = y - 12;
+  const yr = y + 12;
+  const xl = CX - Math.max(0, treeHalfWidth(yl) - 8);
+  const xr = CX + Math.max(0, treeHalfWidth(yr) - 8);
+  const count = xr - xl > 170 ? 2 : 1;
+  return swoops([xl, yl], [xr, yr], count, 8 + ((xr - xl) / count) * 0.06);
+}
+
+export const PREVIEW_GARLAND = swoops([-27, -7], [27, -3], 1, 7);
+
+// Four little steps for runner previews in the tray.
+export const PREVIEW_STEPS = Array.from({ length: 4 }, (_, i) => {
+  const w = 46 - i * 6;
+  const cx = -6 + i * 5;
+  return { cx, w, top: 26 - (i + 1) * 13, h: 13, xl: cx - w / 2, xr: cx + w / 2 };
+});
+
+function stepsArt(steps, lip = 4) {
+  return steps
+    .slice()
+    .reverse()
+    .map(({ cx, top, h, xl, xr }) => {
+      const bottom = top + h;
+      return `<path d="M${r1(xl)} ${top}H${r1(xr)}V${bottom}Q${r1(cx)} ${bottom + 3} ${r1(xl)} ${bottom}Z" fill="#e9dcc6"/>
+<path d="M${r1(cx + (xr - cx) * 0.4)} ${top}H${r1(xr)}V${bottom}Q${r1(cx + (xr - cx) * 0.7)} ${bottom + 2} ${r1(cx + (xr - cx) * 0.4)} ${bottom + 2.5}Z" fill="#000" opacity=".07"/>
+<rect x="${r1(xl - 3)}" y="${top - lip}" width="${r1(xr - xl + 6)}" height="${lip + 1}" rx="1.5" fill="#8a5a36"/><rect x="${r1(xl - 3)}" y="${top - lip}" width="${r1(xr - xl + 6)}" height="1.2" fill="#b07a4c"/>`;
+    })
+    .join('');
+}
+
+export const PREVIEW_STAIRS_ART = stepsArt(PREVIEW_STEPS, 2.5);
+
+// ---------- artwork ----------
+
+function tierPath({ top, bottom, hw }) {
+  const n = Math.max(3, Math.round(hw / 22));
+  const seg = (2 * hw) / n;
+  let d = `M${CX} ${top} L${CX + hw} ${bottom}`;
+  let ribs = '';
+  for (let i = 1; i <= n; i++) {
+    const x = CX + hw - i * seg;
+    d += ` Q${r1(x + seg / 2)} ${bottom + 11} ${r1(x)} ${bottom}`;
+    if (i < n) ribs += `M${CX} ${top + 18}L${r1(x)} ${bottom + 2}`;
+  }
+  return `<path d="${d}Z" fill="url(#tree-g)"/><path d="${ribs}" stroke="#0e3a20" stroke-opacity=".28" stroke-width="1.6"/>`;
+}
+
+const flakes = (x0, w, y0, n) =>
+  Array.from({ length: n }, (_, i) => {
+    const x = x0 + 4 + ((i * 37) % (w - 8));
+    return `<circle class="flake" cx="${x}" cy="${y0}" r="${1 + (i % 3) * 0.5}" fill="#fff" style="animation-duration:${4 + (i % 5)}s;animation-delay:-${(i * 0.9).toFixed(1)}s"/>`;
+  }).join('');
+
+const starDots = (pts) => pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 2 ? 0.9 : 1.3}" fill="#fff" opacity=".8"/>`).join('');
+
+/** Window glass, frames and sills (curtains and window decorations are drawn over these by the room styling). */
+function windowsArt() {
+  const arch = 'M30 230 V105 A45 45 0 0 1 120 105 V230Z';
+  return `<ellipse cx="200" cy="300" rx="230" ry="260" fill="url(#warm)"/>
+<g clip-path="url(#win-clip)"><rect x="24" y="46" width="92" height="128" fill="url(#sky-g)"/>${starDots([[38, 62], [58, 84], [104, 60], [46, 128], [96, 112], [76, 56]])}
+<circle cx="92" cy="74" r="11" fill="#fdf3c8" mask="url(#moon-m)"/>${flakes(24, 92, 40, 14)}
+<path d="M24 164 Q50 152 74 160 T116 156 V174 H24Z" fill="#eef4fb"/></g>
+<rect x="24" y="46" width="92" height="128" fill="none" stroke="#efe3cc" stroke-width="6"/>
+<path d="M70 46V174M24 110H116" stroke="#efe3cc" stroke-width="4"/>
+<rect x="16" y="174" width="108" height="8" rx="2" fill="#e6d7bd"/>
+<g transform="translate(${S} 0)">
+<clipPath id="stair-win-clip"><path d="${arch}"/></clipPath>
+<g clip-path="url(#stair-win-clip)"><rect x="30" y="60" width="90" height="170" fill="url(#sky-g)"/>${starDots([[48, 92], [96, 80], [70, 120], [104, 140], [44, 160]])}
+${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fill="#eef4fb"/></g>
+<path d="${arch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M75 60V230M30 150H120" stroke="#efe3cc" stroke-width="4"/>
+<rect x="22" y="230" width="106" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${K} 0)">
+<rect x="150" y="70" width="100" height="120" fill="url(#sky-g)"/>
+<g clip-path="url(#kitchen-win-clip)">${starDots([[166, 86], [232, 82], [196, 100], [240, 120], [160, 128]])}${flakes(150, 100, 64, 12)}
+<path d="M150 168 Q176 156 200 164 T250 160 V190 H150Z" fill="#eef4fb"/><path d="M226 166 l8 -16 8 16Z" fill="#1f4f3a"/><path d="M229 158 l5 -12 5 12Z" fill="#2a6a4a"/></g>
+<clipPath id="kitchen-win-clip"><rect x="150" y="70" width="100" height="120"/></clipPath>
+<rect x="150" y="70" width="100" height="120" fill="none" stroke="#efe3cc" stroke-width="6"/>
+<path d="M200 70V190M150 130H250" stroke="#efe3cc" stroke-width="4"/>
+<rect x="142" y="190" width="116" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${D} 0)">
+<clipPath id="dining-win-clip"><path d="${diningArch}"/></clipPath>
+<g clip-path="url(#dining-win-clip)"><rect x="150" y="66" width="100" height="186" fill="url(#sky-g)"/>${starDots([[168, 104], [232, 96], [200, 120], [176, 150], [236, 160]])}
+<circle cx="226" cy="118" r="9" fill="#fdf3c8"/>${flakes(150, 100, 60, 12)}<path d="M150 228 Q178 214 202 222 T250 216 V252 H150Z" fill="#eef4fb"/></g>
+<path d="${diningArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 66V252M150 170H250" stroke="#efe3cc" stroke-width="4"/>
+<rect x="142" y="252" width="116" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${B} 0)">
+<clipPath id="powder-win-clip"><rect x="318" y="80" width="50" height="130"/></clipPath>
+<g clip-path="url(#powder-win-clip)"><rect x="318" y="80" width="50" height="130" fill="url(#sky-g)"/>${starDots([[328, 96], [358, 104], [334, 128], [352, 150]])}${flakes(318, 50, 74, 8)}
+<path d="M318 192Q332 182 344 188T368 184V210H318Z" fill="#eef4fb"/></g>
+<rect x="318" y="80" width="50" height="130" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M318 145H368" stroke="#efe3cc" stroke-width="4"/>
+<rect x="310" y="210" width="66" height="8" rx="2" fill="#e6d7bd"/>
+</g>`;
+}
+
+const diningArch = 'M150 252 V116 A50 50 0 0 1 250 116 V252Z';
+
+function dining() {
+  const wood = '#6b4226';
+  const dark = '#4e2d17';
+  const brass = '#c9a227';
+  const knob = (x, y) => `<circle cx="${x}" cy="${y}" r="2.4" fill="${brass}"/>`;
+  const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${wood}" stroke="${dark}" stroke-width="1.6"/><rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".7"/>`;
+  // Table in local coordinates; chairs stand behind it, their back legs reaching the floor below the table.
+  const T = { ...TABLE, backL: TABLE.backL - D, backR: TABLE.backR - D, frontL: TABLE.frontL - D, frontR: TABLE.frontR - D };
+  const legFoot = T.frontY + 78;
+  const backFoot = T.frontY + 50;
+  const cy = T.backY - 82;
+  const chair = (cx) => `<rect x="${cx - 20}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="#5a3620"/><rect x="${cx + 15}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="#5a3620"/>
+<path d="M${cx - 22} ${cy + 4} Q${cx} ${cy - 10} ${cx + 22} ${cy + 4} V${cy + 12} Q${cx} ${cy} ${cx - 22} ${cy + 12}Z" fill="#5a3620"/>
+<path d="M${cx - 5} ${cy + 12} Q${cx - 10} ${cy + 34} ${cx - 4} ${cy + 52} Q${cx - 2} ${cy + 68} ${cx - 6} ${cy + 86} H${cx + 6} Q${cx + 2} ${cy + 68} ${cx + 4} ${cy + 52} Q${cx + 10} ${cy + 34} ${cx + 5} ${cy + 12}Z" fill="#6b4226" stroke="#4e2d17" stroke-width=".8"/>`;
+  const leg = (x, top, foot, w, fill) => `<path d="M${x} ${top} H${x + w} L${x + w - 2} ${foot - 4} H${x + 2}Z" fill="${fill}"/><rect x="${x + 1}" y="${foot - 4}" width="${w - 2}" height="4" rx="1" fill="${dark}"/>`;
+  return `<g transform="translate(${D} 0)"><g id="art-dining-wall">
+<ellipse cx="68" cy="236" rx="40" ry="54" fill="#c9a227"/><ellipse cx="68" cy="236" rx="34" ry="48" fill="url(#mirror-g)"/>
+<path d="M52 206 L80 196 M50 222 L72 214" stroke="#fff" stroke-width="2.4" opacity=".35" stroke-linecap="round"/>
+<rect x="14" y="336" width="108" height="8" rx="2" fill="${dark}"/>
+${panel(18, 344, 50, 22)}${panel(68, 344, 50, 22)}${knob(43, 355)}${knob(93, 355)}
+${panel(18, 366, 50, 82)}${panel(68, 366, 50, 82)}${knob(62, 380)}${knob(74, 380)}
+<rect x="20" y="448" width="6" height="12" fill="${dark}"/><rect x="110" y="448" width="6" height="12" fill="${dark}"/>
+<rect x="286" y="140" width="104" height="10" rx="2" fill="${dark}"/>
+<rect x="290" y="150" width="96" height="164" fill="${wood}"/><rect x="298" y="158" width="80" height="150" fill="#2a1a10"/>
+<rect x="298" y="230" width="80" height="5" fill="#8a5a36"/><rect x="298" y="230" width="80" height="1.4" fill="#b07a4c"/>
+<rect x="286" y="308" width="104" height="8" rx="2" fill="${dark}"/>
+${panel(290, 316, 48, 132)}${panel(338, 316, 48, 132)}${knob(332, 340)}${knob(344, 340)}
+<rect x="292" y="448" width="6" height="12" fill="${dark}"/><rect x="378" y="448" width="6" height="12" fill="${dark}"/></g>
+${chair(130)}${chair(270)}
+${leg(T.backL + 6, T.backY, backFoot, 10, '#3e2414')}${leg(T.backR - 16, T.backY, backFoot, 10, '#3e2414')}
+<path d="M${T.backL} ${T.backY} H${T.backR} L${T.frontR} ${T.frontY} H${T.frontL}Z" fill="#7a4a2c"/>
+<path d="M${T.backL} ${T.backY} H${T.backR}" stroke="#a26a42" stroke-width="2"/>
+<rect x="${T.frontL}" y="${T.frontY}" width="${T.frontR - T.frontL}" height="14" fill="#5a3620"/>
+${leg(T.frontL + 8, T.frontY + 14, legFoot, 12, dark)}${leg(T.frontR - 20, T.frontY + 14, legFoot, 12, dark)}
+</g>`;
+}
+
+function photoCorner() {
+  const metal = '#2b2f36';
+  const tripod = (x, top, foot, spread) =>
+    `<path d="M${x} ${top}L${x - spread} ${foot}M${x} ${top}L${x + spread} ${foot}M${x} ${top}L${x + 2} ${foot + 4}" stroke="${metal}" stroke-width="2.4" stroke-linecap="round"/>`;
+  return `<ellipse cx="${P + 200}" cy="300" rx="230" ry="260" fill="url(#warm)"/>
+<g transform="translate(${P} 0)">
+<path d="M20 126V466" stroke="${metal}" stroke-width="3"/>${tripod(20, 446, 478, 14)}
+<circle cx="40" cy="122" r="34" fill="#fff6d8" class="halo"/>
+<path d="M6 86Q46 76 46 122Q46 168 6 158Q18 122 6 86Z" fill="#f4f6fa" stroke="#c9d0d6" stroke-width="1"/>
+<path d="M6 86L22 122L6 158M46 122H22" stroke="#c9d0d6" stroke-width=".8"/><rect x="14" y="116" width="10" height="12" rx="2" fill="${metal}"/>
+<path d="M54 66V470M346 66V470" stroke="${metal}" stroke-width="4"/>${tripod(54, 448, 482, 16)}${tripod(346, 448, 482, 16)}
+<rect x="44" y="58" width="312" height="6" rx="3" fill="${metal}"/><circle cx="54" cy="61" r="4.5" fill="#4a505a"/><circle cx="346" cy="61" r="4.5" fill="#4a505a"/>
+<rect x="56" y="61" width="288" height="11" rx="5" fill="#e9e4da"/><rect x="56" y="63" width="288" height="2.4" fill="#fff" opacity=".6"/>
+<ellipse cx="57" cy="66.5" rx="3" ry="5.5" fill="#c9c2b4"/><ellipse cx="343" cy="66.5" rx="3" ry="5.5" fill="#c9c2b4"/>
+${tripod(372, 474, 566, 18)}<rect x="368" y="466" width="8" height="10" fill="${metal}"/>
+<rect x="358" y="446" width="30" height="20" rx="3" fill="#1d2026"/><rect x="368" y="441" width="12" height="6" rx="1.5" fill="#1d2026"/>
+<circle cx="356" cy="456" r="8" fill="#3a3f47" stroke="#1d2026" stroke-width="2"/><circle cx="356" cy="456" r="4" fill="#5b7fa8"/><circle cx="354.5" cy="454.5" r="1.4" fill="#fff" opacity=".7"/>
+<circle cx="383" cy="451" r="1.6" fill="#d62839"/>
+</g>`;
+}
+
+function powderRoom() {
+  const cab = '#4a6a7c';
+  const cabLine = '#38525f';
+  const brass = '#d8b74a';
+  const china = '#fbfcfd';
+  const chinaEdge = '#c3ccd1';
+  const knob = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${brass}"/><circle cx="${x - 0.8}" cy="${y - 0.8}" r=".9" fill="#f6e3a1"/>`;
+  const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${cab}" stroke="${cabLine}" stroke-width="2"/><rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${h - 12}" rx="2" fill="none" stroke="${cabLine}" stroke-width="1.6"/>`;
+  const sconce = (x) => `<circle cx="${x}" cy="164" r="30" fill="#ffcf7a" class="halo"/><rect x="${x - 5}" y="182" width="10" height="26" rx="5" fill="#a8841c"/><path d="M${x} 194V178" stroke="${brass}" stroke-width="3.4"/>
+<path d="M${x - 8} 150H${x + 8}L${x + 13} 178H${x - 13}Z" fill="#fff0c4" stroke="#d9c38a" stroke-width="1"/><path d="M${x - 13} 178H${x + 13}" stroke="${brass}" stroke-width="2"/>`;
+  return `<ellipse cx="${B + 200}" cy="300" rx="200" ry="250" fill="url(#warm)"/>
+<g transform="translate(${B} 0)">
+<defs><pattern id="powder-bead" patternUnits="userSpaceOnUse" width="14" height="20"><rect width="14" height="20" fill="#efe9dc"/><path d="M.8 0V20" stroke="#d3cab8" stroke-width="1.4"/><path d="M2.4 0V20" stroke="#fff" stroke-width="1"/></pattern></defs><g id="art-powder-wall">
+<rect y="300" width="400" height="160" fill="url(#powder-bead)"/><rect y="296" width="400" height="8" rx="1" fill="#f7f2e7"/><rect y="304" width="400" height="2.4" fill="#000" opacity=".14"/>
+<rect x="18" y="244" width="88" height="6" rx="1.5" fill="#9a6a40"/><rect x="18" y="244" width="88" height="1.6" fill="#c08a56"/>
+<path d="M30 250v10l10 -10Z M94 250v10l-10 -10Z" fill="#7a5130"/><rect x="18" y="250" width="88" height="3" fill="#000" opacity=".12"/>
+${sconce(136)}${sconce(284)}
+<g transform="translate(${MIRROR.x - B} ${MIRROR.y})">${MIRROR_ART}</g>
+<g transform="translate(${TOWEL_BAR.x - B} ${TOWEL_BAR.y})">${TOWEL_BAR_ART}</g></g><g id="art-powder-front">
+<ellipse cx="62" cy="494" rx="34" ry="5" fill="#000" opacity=".25"/>
+<rect x="30" y="336" width="64" height="66" rx="5" fill="${china}" stroke="${chinaEdge}" stroke-width="1"/><rect x="82" y="338" width="11" height="60" rx="4" fill="#000" opacity=".06"/>
+<rect x="25" y="328" width="74" height="10" rx="3" fill="${china}" stroke="${chinaEdge}" stroke-width="1"/><path d="M39 350H51" stroke="${brass}" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M29 416C29 448 44 452 43 468C42 480 38 484 37 492H87C86 484 82 480 81 468C80 452 95 448 95 416Z" fill="${china}" stroke="${chinaEdge}" stroke-width="1"/>
+<path d="M78 442C74 450 73 458 75 470C76 480 79 486 80 491H87C86 484 82 480 81 468C80 452 95 448 95 416C92 430 84 434 78 442Z" fill="#000" opacity=".07"/>
+<g transform="translate(${LID.x - B} ${LID.y})">${LID_ART}</g>
+<ellipse cx="210" cy="480" rx="94" ry="5" fill="#000" opacity=".22"/>
+<rect x="126" y="456" width="9" height="24" rx="1.5" fill="${cabLine}"/><rect x="285" y="456" width="9" height="24" rx="1.5" fill="${cabLine}"/>
+<rect x="124" y="352" width="172" height="108" fill="${cab}"/>
+${panel(128, 358, 48, 96)}${panel(244, 358, 48, 96)}${knob(168, 402)}${knob(252, 402)}
+${[358, 390.5, 423].map((y) => `${panel(180, y, 60, 31)}${knob(210, y + 15.5)}`).join('')}
+<rect x="118" y="340" width="184" height="13" rx="2" fill="#f4f1ec"/><rect x="118" y="340" width="184" height="3" rx="1.5" fill="#fff"/><path d="M134 351l18 -7 10 3M226 350l22 -6 14 5 18 -4" stroke="#cfcac2" stroke-width="1" fill="none"/><rect x="124" y="353" width="172" height="3" fill="#000" opacity=".2"/>
+<path d="M210 322V292Q210 284 210 284" stroke="#a8841c" stroke-width="7" stroke-linecap="round"/><path d="M210 322V286" stroke="${brass}" stroke-width="4" stroke-linecap="round"/><path d="M205 284H215L214 302H206Z" fill="${brass}" stroke="#a8841c" stroke-width=".8"/>
+<path d="M192 312V304M188 303H196M228 312V304M224 303H232" stroke="${brass}" stroke-width="3" stroke-linecap="round"/>
+<path d="M176 314H244C243 332 230 340 210 340C190 340 177 332 176 314Z" fill="${china}" stroke="${chinaEdge}" stroke-width="1"/><ellipse cx="210" cy="314" rx="34" ry="4.6" fill="#dfe6ea" stroke="${chinaEdge}" stroke-width="1"/>
+<path d="M184 321C187 330 193 334 199 336" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+</g>`;
+}
+
+function bedroom() {
+  const wood = '#7a4a2c';
+  const dark = '#4e2d17';
+  const light = '#a26a42';
+  const lamp = (x) => `<circle cx="${x}" cy="312" r="34" fill="#ffd98a" class="halo"/>
+<rect x="${x - 2}" y="326" width="4" height="24" fill="#c9a227"/><ellipse cx="${x}" cy="352" rx="9" ry="3.4" fill="#c9a227"/><ellipse cx="${x}" cy="350.5" rx="6" ry="1.6" fill="#e8c95a"/>
+<path d="M${x - 10} 300H${x + 10}L${x + 16} 326H${x - 16}Z" fill="#f4e9cf" stroke="#d8c8a4" stroke-width="1"/><path d="M${x - 16} 326H${x + 16}" stroke="#e8b931" stroke-width="2"/>`;
+  const nightstand = (x0, w, lampX) => `<rect x="${x0}" y="356" width="${w}" height="6" rx="2" fill="${dark}"/>
+<rect x="${x0 + 3}" y="362" width="${w - 6}" height="76" fill="${wood}" stroke="${dark}" stroke-width="1.4"/>
+<rect x="${x0 + 8}" y="368" width="${w - 16}" height="24" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".7"/><circle cx="${x0 + w / 2}" cy="380" r="2.4" fill="#c9a227"/>
+<rect x="${x0 + 8}" y="398" width="${w - 16}" height="34" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".7"/><circle cx="${x0 + w / 2}" cy="414" r="2.4" fill="#c9a227"/>
+<rect x="${x0 + 5}" y="438" width="6" height="36" fill="${dark}"/><rect x="${x0 + w - 11}" y="438" width="6" height="36" fill="${dark}"/>${lamp(lampX)}`;
+  const rail = (x0, x1) => `<rect x="${x0}" y="100" width="${x1 - x0}" height="10" rx="2" fill="${wood}" stroke="${dark}" stroke-width="1"/><rect x="${x0}" y="100" width="${x1 - x0}" height="2" fill="${light}"/>
+${Array.from({ length: 4 }, (_, i) => { const x = r1(x0 + 12 + ((x1 - x0 - 24) * i) / 3); return `<rect x="${x - 2}" y="104" width="4" height="9" rx="1.5" fill="${dark}"/><circle cx="${x}" cy="113" r="2.6" fill="${light}"/>`; }).join('')}`;
+  return `<ellipse cx="${BD + 200}" cy="330" rx="230" ry="240" fill="url(#warm)"/>
+<g transform="translate(${BD} 0)">
+${rail(14, 124)}${rail(276, 386)}
+${nightstand(36, 72, 52)}${nightstand(292, 72, 348)}
+<path d="M112 392V282M288 392V282" stroke="${dark}" stroke-width="12" stroke-linecap="round"/>
+<path d="M118 392V292Q200 238 282 292V392Z" fill="${wood}" stroke="${dark}" stroke-width="1.6"/>
+<path d="M130 392V298Q200 254 270 298V392Z" fill="none" stroke="${dark}" stroke-width="1.4" opacity=".6"/>
+<path d="M150 300Q200 272 250 300" stroke="${light}" stroke-width="2" fill="none" opacity=".6"/>
+<circle cx="112" cy="278" r="7" fill="${light}" stroke="${dark}" stroke-width="1"/><circle cx="288" cy="278" r="7" fill="${light}" stroke="${dark}" stroke-width="1"/>
+<path d="M136 380H264L286 446H114Z" fill="${SHEET}" stroke="#d9d4c8" stroke-width="1"/>
+<rect x="114" y="446" width="172" height="20" fill="#eeeae0" stroke="#d9d4c8" stroke-width="1"/>
+${[170, 230].map((x) => `<path d="M${x - 28} 392Q${x - 30} 378 ${x - 24} 372Q${x} 366 ${x + 24} 372Q${x + 30} 378 ${x + 28} 392Q${x} 398 ${x - 28} 392Z" fill="#fdfcf8" stroke="#d9d4c8" stroke-width="1"/>
+<path d="M${x - 16} 380Q${x} 376 ${x + 16} 380" stroke="#e6e1d4" stroke-width="1.4" fill="none"/>`).join('')}
+<rect x="108" y="466" width="184" height="34" rx="3" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="108" y="466" width="184" height="3" fill="${light}"/>
+<rect x="116" y="473" width="168" height="20" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".6"/>
+<rect x="110" y="500" width="12" height="14" fill="${dark}"/><rect x="278" y="500" width="12" height="14" fill="${dark}"/>
+</g>`;
+}
+
+function kitchen() {
+  const cab = '#9bb39a';
+  const cabLine = '#86a085';
+  const knob = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#d8b74a"/><circle cx="${x - 0.8}" cy="${y - 0.8}" r=".9" fill="#f6e3a1"/>`;
+  const pull = (x, y, w = 14) => `<rect x="${x - w / 2}" y="${y - 1.5}" width="${w}" height="3" rx="1.5" fill="#d8b74a"/>`;
+  const door = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${cab}" stroke="${cabLine}" stroke-width="2"/><rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${h - 12}" rx="2" fill="none" stroke="${cabLine}" stroke-width="1.6"/>`;
+  const shelf = (y) => `<rect x="274" y="${y}" width="116" height="6" rx="1.5" fill="#9a6a40"/><rect x="274" y="${y}" width="116" height="1.6" fill="#c08a56"/>
+<path d="M290 ${y + 6}v10l10 -10Z M374 ${y + 6}v10l-10 -10Z" fill="#7a5130"/><rect x="274" y="${y + 6}" width="116" height="3" fill="#000" opacity=".12"/>`;
+  return `<g transform="translate(${K} 0)">
+<defs><pattern id="kitchen-tile" patternUnits="userSpaceOnUse" width="24" height="12"><rect width="24" height="12" fill="#f1ede4"/>
+<path d="M0 .5H24M0 6.5H24M.5 0V6M12.5 6V12" stroke="#d8d1c2" stroke-width="1"/></pattern></defs>
+<rect y="198" width="400" height="98" fill="url(#kitchen-tile)"/><rect y="198" width="400" height="3" fill="#000" opacity=".1"/>
+<rect x="10" y="34" width="128" height="8" rx="2" fill="${cabLine}"/>
+${door(14, 42, 59, 136)}${door(75, 42, 59, 136)}${knob(66, 150)}${knob(82, 150)}
+<rect x="14" y="178" width="120" height="5" fill="#000" opacity=".15"/>
+${shelf(112)}${shelf(178)}
+<rect y="294" width="400" height="16" rx="1" fill="#b07a4c"/><rect y="294" width="400" height="3" fill="#c99566"/><rect y="308" width="400" height="2" fill="#000" opacity=".18"/>
+<path d="M166 296h68l-5 4h-58Z" fill="#6f7780"/>
+<rect x="196" y="290" width="12" height="6" rx="1.5" fill="#9aa5b1"/>
+<path d="M202 290V262Q202 254 210 254Q218 254 218 262V268" fill="none" stroke="#b8c2cc" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M192 287h6M206 287h6" stroke="#9aa5b1" stroke-width="2.4" stroke-linecap="round"/>
+<rect y="310" width="400" height="142" fill="${cab}"/>
+${door(10, 314, 64, 24)}${door(76, 314, 64, 24)}${pull(42, 326)}${pull(108, 326)}
+${door(10, 342, 64, 102)}${door(76, 342, 64, 102)}${knob(66, 356)}${knob(84, 356)}
+${door(150, 314, 100, 24)}${pull(200, 326, 18)}
+${door(150, 342, 49, 102)}${door(201, 342, 49, 102)}${knob(192, 356)}${knob(208, 356)}
+<rect x="264" y="314" width="128" height="130" rx="3" fill="#2c3034"/>
+<rect x="268" y="318" width="120" height="18" rx="2" fill="#3c4248"/>
+${[284, 304, 324, 344, 364].map((x) => `<circle cx="${x}" cy="327" r="4" fill="#b8c2cc"/><path d="M${x} 324v3" stroke="#3c4248" stroke-width="1.4"/>`).join('')}
+<rect x="280" y="344" width="96" height="5" rx="2.5" fill="#b8c2cc"/>
+<rect x="282" y="358" width="92" height="64" rx="5" fill="#17191c"/>
+<ellipse class="fireglow" cx="328" cy="400" rx="40" ry="16" fill="url(#fire-glow)"/>
+<rect x="286" y="362" width="18" height="56" rx="3" fill="#fff" opacity=".05"/>
+<rect y="444" width="400" height="16" fill="#3b2f28"/>
+</g>`;
+}
+
+function tree() {
+  return `<rect x="186" y="438" width="28" height="54" fill="#6b4226"/><rect x="200" y="438" width="14" height="54" fill="#000" opacity=".18"/>
+<ellipse cx="200" cy="492" rx="128" ry="20" fill="#b3202e"/>
+<ellipse cx="200" cy="492" rx="128" ry="20" fill="none" stroke="#fff6e6" stroke-width="6" stroke-dasharray="2 5" stroke-linecap="round"/>
+<ellipse cx="200" cy="487" rx="34" ry="7" fill="#000" opacity=".25"/>
+${TIERS.map(tierPath).join('')}`;
+}
+
+function fireplace() {
+  const bricks = [380, 394, 408, 422, 436, 450]
+    .map((y, i) => `<path d="M136 ${y}H264" stroke="#000" stroke-opacity=".3"/>${[0, 1, 2, 3, 4]
+      .map((k) => `<path d="M${150 + k * 26 + (i % 2) * 13} ${y}v14" stroke="#000" stroke-opacity=".25"/>`)
+      .join('')}`)
+    .join('');
+  return `<g transform="translate(${M} 0)">
+<rect x="78" y="0" width="244" height="460" fill="#fff" opacity=".04"/>
+<rect x="78" y="0" width="7" height="460" fill="#000" opacity=".2"/><rect x="315" y="0" width="7" height="460" fill="#fff" opacity=".06"/>
+<ellipse class="fireglow" cx="200" cy="500" rx="190" ry="60" fill="url(#fire-glow)"/>
+<rect x="64" y="300" width="272" height="170" fill="#e6d8c0"/>
+<rect x="78" y="320" width="40" height="136" rx="3" fill="none" stroke="#cbbb9f" stroke-width="2"/>
+<rect x="282" y="320" width="40" height="136" rx="3" fill="none" stroke="#cbbb9f" stroke-width="2"/>
+<path d="M128 470 V374 Q128 344 158 344 H242 Q272 344 272 374 V470Z" fill="#cbbb9f"/>
+<path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z" fill="url(#firebox-g)"/>
+<g clip-path="url(#firebox-clip)">${bricks}</g>
+<ellipse class="fireglow" cx="200" cy="440" rx="62" ry="42" fill="url(#fire-glow)"/>
+<g transform="translate(200 452)">
+<path class="flame" d="M-26 0 C-30 -14 -20 -22 -18 -36 C-10 -26 -8 -18 -6 -12 C-4 -24 2 -34 0 -52 C12 -38 16 -22 12 -10 C16 -16 22 -22 22 -30 C30 -18 30 -6 26 0Z" fill="#ff7a1a"/>
+<path class="flame" style="animation-delay:-.3s" d="M-16 0 C-18 -10 -10 -16 -8 -26 C-2 -18 0 -12 2 -8 C4 -16 8 -22 8 -32 C16 -20 18 -8 14 0Z" fill="#ffb02e"/>
+<path class="flame" style="animation-delay:-.6s" d="M-8 0 C-8 -6 -4 -10 -2 -16 C2 -10 6 -6 6 0Z" fill="#fff0a8"/>
+</g>
+<rect x="160" y="446" width="80" height="12" rx="6" fill="#6b4226" transform="rotate(-7 200 452)"/>
+<rect x="160" y="450" width="80" height="12" rx="6" fill="#7d4e2d" transform="rotate(7 200 456)"/>
+<circle cx="164" cy="445" r="5" fill="#c79a6b"/><circle cx="236" cy="449" r="5" fill="#c79a6b"/>
+<rect x="148" y="460" width="104" height="4" rx="1" fill="#1a1a1a"/>
+<rect x="44" y="288" width="312" height="18" rx="3" fill="#7a4a2c"/><rect x="44" y="288" width="312" height="4" rx="2" fill="#a26a42"/>
+<rect x="64" y="306" width="272" height="6" fill="#000" opacity=".22"/>
+<path d="M70 306h14v10q0 10 -10 14h-4Z" fill="#6b4226"/><path d="M330 306h-14v10q0 10 10 14h4Z" fill="#6b4226"/>
+<rect x="52" y="466" width="296" height="14" rx="2" fill="#cdbfa6"/><rect x="52" y="476" width="296" height="4" fill="#000" opacity=".15"/>
+</g>`;
+}
+
+function staircase() {
+  const L = LANDING;
+  // Underside of the flight: from the bottom step's corner up along each riser's lower-left corner to the landing.
+  const soffit = `M${r1(STEPS[0].xl)} 470 ${STEPS.map((s) => `L${r1(s.xl)} ${s.top + s.h}`).join(' ')} L${S + 400} ${L.top + L.h} V470Z`;
+  const stringer = resample(catmull([...STEPS.map((s) => [s.xl - 2, s.top + s.h + 2]), [S + 420, L.top + L.h + 2]]), 2);
+  const balusters = [];
+  for (let i = 0; i < STEPS.length - 1; i++) {
+    for (const t of [0, 0.5]) {
+      const x = lerp([STEPS[i].xl + 8, STEPS[i + 1].xl + 8], t);
+      balusters.push([x, railYAt(x) + 3, STEPS[i].top]);
+    }
+  }
+  for (let x = L.xl + 8; x < S + 404; x += 14) balusters.push([x, railYAt(x) + 3, L.top]);
+  const rail = RAIL.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
+  return `<ellipse cx="${S + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
+<g transform="translate(${S} 0)">
+<rect x="290" y="44" width="80" height="62" rx="2" fill="#8a5a36"/><rect x="296" y="50" width="68" height="50" fill="#1b3160"/>
+<path d="M296 86 Q318 74 336 84 T364 80 V100 H296Z" fill="#eef4fb"/><circle cx="350" cy="62" r="4" fill="#fdf3c8"/>
+<path d="M314 88 l8 -8 8 8Z" fill="#7a1f2b"/><rect x="316" y="88" width="12" height="8" fill="#e9dcc6"/>
+</g>
+<path d="${soffit}" fill="#000" opacity=".32"/>
+<path d="${pathOfPts(stringer)}" fill="none" stroke="#efe6d6" stroke-width="8" stroke-linecap="round"/>
+<path d="${pathOfPts(stringer.map(([x, y]) => [x, y + 5]))}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
+<rect x="${r1(L.xl)}" y="${L.top}" width="${r1(S + 400 - L.xl)}" height="${L.h}" fill="#e9dcc6"/>
+<rect x="${r1(L.xl - 3)}" y="${L.top - 4}" width="${r1(S + 404 - L.xl)}" height="5" fill="#8a5a36"/>
+${stepsArt(STEPS)}
+<g stroke="#efe6d6" stroke-width="2.4" stroke-linecap="round">${balusters.map(([x, y0, y1]) => `<path d="M${r1(x)} ${r1(y0)}V${y1 - 2}"/>`).join('')}</g>
+<g fill="#efe6d6">${balusters.map(([x, y0, y1]) => `<ellipse cx="${r1(x)}" cy="${r1(y0 + (y1 - y0) * 0.65)}" rx="2.4" ry="3.4"/>`).join('')}</g>
+<path d="M${rail}" fill="none" stroke="#4e2d17" stroke-width="7" stroke-linecap="round"/>
+<path d="M${rail}" fill="none" stroke="#8a5a36" stroke-width="2" stroke-linecap="round" transform="translate(0 -1.6)"/>
+<rect x="${r1(NEWEL_X - 8)}" y="432" width="16" height="14" fill="#5a3620"/>
+<rect x="${r1(NEWEL_X - 6)}" y="396" width="12" height="38" fill="#6b4226"/><rect x="${r1(NEWEL_X)}" y="396" width="6" height="38" fill="#000" opacity=".18"/>
+<rect x="${r1(NEWEL_X - 7.5)}" y="391" width="15" height="6" rx="1.5" fill="#5a3620"/>
+<circle cx="${r1(NEWEL_X)}" cy="${NEWEL.y + 6}" r="6.5" fill="#6b4226"/><circle cx="${r1(NEWEL_X - 2)}" cy="${NEWEL.y + 4}" r="2" fill="#a26a42"/>`;
+}
+
+const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
+
+/** The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too. */
+export function sceneMarkup() {
+  return `<defs>
+<radialGradient id="shine" cx=".32" cy=".28" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="shade" cx=".4" cy=".35" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+<radialGradient id="warm"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".22"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
+<radialGradient id="fire-glow"><stop offset="0" stop-color="#ffb347" stop-opacity=".55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+<linearGradient id="firebox-g" x2="0" y2="1"><stop offset="0" stop-color="#140b09"/><stop offset="1" stop-color="#3a1c12"/></linearGradient>
+<linearGradient id="tree-g" x1="0" x2="1"><stop offset="0" stop-color="#3aa25c"/><stop offset=".5" stop-color="#23783f"/><stop offset="1" stop-color="#165530"/></linearGradient>
+<linearGradient id="wall-shade" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
+<linearGradient id="floor-shade" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="mirror-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e6ea"/><stop offset="1" stop-color="#8fa3ab"/></linearGradient>
+<linearGradient id="sky-g" x2="0" y2="1"><stop offset="0" stop-color="#0b1d3a"/><stop offset="1" stop-color="#2a4478"/></linearGradient>
+<clipPath id="win-clip"><rect x="24" y="46" width="92" height="128"/></clipPath>
+<clipPath id="firebox-clip"><path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z"/></clipPath>
+${ITEM_DEFS}
+<mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
+</defs>
+<g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}${bedroom()}<g id="room-chandeliers"></g>
+${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
+}

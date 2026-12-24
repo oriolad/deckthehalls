@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10201f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Deck the Halls</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+  <h1><svg class="logo" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2 L21 22 H3Z" fill="#3aa25c"/><rect x="10" y="22" width="4" height="5" fill="#8a5a36"/><circle cx="12" cy="3" r="2.6" fill="#e8b931"/><circle cx="9" cy="14" r="1.6" fill="#d62839"/><circle cx="15" cy="18" r="1.6" fill="#8fd6f5"/></svg><span class="title">Deck the Halls</span></h1>
+  <span id="progress"></span>
+  <button id="room-btn" class="ghost icon" aria-label="Decorate the room" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="15" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M18 6h2v6h-8v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="10.5" y="15" width="3" height="6" rx="1" fill="currentColor"/></svg></button>
+  <button id="snap" class="ghost icon" aria-label="Take a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 10 3h4l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button id="clear" class="ghost icon" aria-label="Clear this scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</header>
+
+<main id="stage">
+  <svg id="scene" viewBox="0 0 400 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Decorated Christmas room"></svg>
+  <button id="map-btn" aria-label="House map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M5.5 15H12M12 10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Map</button>
+  <button id="nav-prev" class="nav nav-prev" hidden><b aria-hidden="true">‹</b><span></span></button>
+  <button id="nav-next" class="nav nav-next" hidden><span></span><b aria-hidden="true">›</b></button>
+</main>
+
+<section id="panel">
+  <div id="browse">
+    <nav id="tabs" role="tablist"></nav>
+    <div id="tray"></div>
+    <p id="tray-hint"></p>
+  </div>
+  <div id="edit" hidden>
+    <div class="edit-head">
+      <strong id="edit-name"></strong>
+      <button id="copy" class="chip">Copy</button>
+      <button id="remove" class="chip danger">Remove</button>
+      <button id="done" class="chip primary">Done</button>
+    </div>
+    <div class="sw-label">Color</div>
+    <div id="sw-color" class="swatches"></div>
+    <div id="accent-row">
+      <div id="accent-label" class="sw-label"></div>
+      <div id="sw-accent" class="swatches"></div>
+    </div>
+  </div>
+  <div id="roomui" hidden>
+    <div class="room-head">
+      <nav id="room-tabs"></nav>
+      <button id="room-done" class="chip primary done-icon" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="room-tray"></div>
+    <div class="room-colors">
+      <div id="room-mode" class="seg">
+        <button data-mode="color" class="on">Color</button>
+        <button data-mode="accent" id="room-accent-btn">Pattern</button>
+      </div>
+      <div id="room-sw" class="swatches"></div>
+    </div>
+  </div>
+  <div id="trash">Drop here to remove</div>
+</section>
+
+<div id="unbox" class="modal" hidden>
+  <div class="modal-card">
+    <button id="unbox-x" class="modal-x" aria-label="Close">✕</button>
+    <h2 id="unbox-title"></h2>
+    <p id="unbox-sub"></p>
+    <button id="box" class="box" aria-label="Open the box">
+      <svg viewBox="0 0 200 170">
+        <circle class="box-glow" cx="100" cy="80" r="70"/>
+        <ellipse cx="100" cy="160" rx="78" ry="8" fill="#000" opacity=".3"/>
+        <rect x="30" y="70" width="140" height="86" rx="4" fill="#c8915a"/>
+        <rect x="30" y="70" width="140" height="10" fill="#000" opacity=".12"/>
+        <rect x="92" y="76" width="16" height="22" class="tape"/>
+        <rect x="58" y="98" width="84" height="32" rx="4" fill="#fff6e4"/>
+        <text id="box-label" x="100" y="119" text-anchor="middle"></text>
+        <g class="lid">
+          <rect x="22" y="50" width="156" height="26" rx="4" fill="#dba36a"/>
+          <rect x="92" y="50" width="16" height="26" class="tape"/>
+        </g>
+      </svg>
+    </button>
+    <div id="reveal"></div>
+    <div id="unbox-actions" hidden>
+      <button id="unbox-again" class="chip">Open another</button>
+      <button id="unbox-close" class="chip primary">Decorate!</button>
+    </div>
+  </div>
+</div>
+
+<div id="photo" class="modal" hidden>
+  <div class="modal-card">
+    <button id="photo-x" class="modal-x" aria-label="Close">✕</button>
+    <h2>Snapshot!</h2>
+    <p id="photo-sub">Save it or share it with someone.</p>
+    <img id="photo-img" alt="Picture of your decorated scene">
+    <div class="modal-actions">
+      <button id="photo-share" class="chip" hidden>Share</button>
+      <button id="photo-save" class="chip primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="map" class="modal" hidden>
+  <div class="map-card">
+    <button id="map-x" class="modal-x" aria-label="Close">✕</button>
+    <h2>Ground Floor</h2>
+    <p>Tap a room to go there</p>
+    <div id="map-view"></div>
+  </div>
+</div>
+
+<div id="flash" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+</body>
+</html>

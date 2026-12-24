@@ -1,0 +1,954 @@
+import { CATEGORIES, ITEMS } from './catalog.js';
+import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
+import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
+import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import {
+  DEFAULT_SPOT,
+  LAYER_ORDER,
+  PREVIEW_GARLAND,
+  PREVIEW_STAIRS_ART,
+  PREVIEW_STEPS,
+  PREVIEW_TABLE,
+  SCENES,
+  STEPS,
+  TABLE,
+  VIEW_H,
+  VIEW_W,
+  constrain,
+  garlandPoints,
+  isOnFloor,
+  randomSpot,
+  sceneAt,
+  sceneMarkup,
+} from './scene.js';
+
+const STORE_KEY = 'deck-the-tree:v1';
+const PER_BOX = 3;
+const PAN_MS = 750;
+const SWIPE_PX = 60;
+const TAPPABLE = 'button, [data-room]'; // buttons and the rooms drawn on the house map
+const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
+const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).filter((id) => ITEMS[id].cat === c.id)]));
+const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+const TOTAL = Object.keys(ITEMS).length;
+// Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14 };
+// Save layout 2 lowered the dining table by 60 units; older saves carry what stood on it down with it.
+const LAYOUT = 2;
+const TABLE_DROP = 60;
+const DINING_STANDING = new Set(['settings', 'centerpieces', 'feast', 'figures']);
+const onOldTable = (it) =>
+  sceneAt(it.x) === 'dining' &&
+  DINING_STANDING.has(ITEMS[it.type].cat) &&
+  it.x >= TABLE.frontL && it.x <= TABLE.frontR &&
+  it.y >= TABLE.backY - TABLE_DROP && it.y <= TABLE.frontY - TABLE_DROP;
+const KITCHEN_HINT = 'Tap to add · drag onto the counter, a shelf or the floor';
+const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floor';
+const PHOTO_HINT = 'Tap to add · drag props around the set';
+const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
+const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
+// Item kinds drawn over fixed scene geometry (in the room and in tray previews).
+const KIND_GEOMETRY = {
+  runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
+  table: { world: TABLE, preview: PREVIEW_TABLE, previewArt: '' },
+};
+const HINTS = {
+  toppers: 'Tap a topper to crown your tree',
+  runners: 'Tap a runner to roll it down the stairs',
+  newel: 'Tap to top the newel post',
+  'stairs.mgarlands': 'Tap to add · drag down to deepen the swags',
+  'kitchen.mgarlands': 'Tap to add · drag to drape it higher or lower',
+  'kitchen.figures': KITCHEN_HINT,
+  teatime: KITCHEN_HINT,
+  pantry: KITCHEN_HINT,
+  treats: KITCHEN_HINT,
+  plants: KITCHEN_HINT,
+  tablecloths: 'Tap a tablecloth to dress the table',
+  chandelier: 'Tap to hang it from the chandelier',
+  settings: DINING_HINT,
+  centerpieces: DINING_HINT,
+  feast: DINING_HINT,
+  'dining.figures': DINING_HINT,
+  backdrops: 'Tap a backdrop to hang it',
+  studiolights: 'Tap to string lights over the backdrop',
+  photoprops: PHOTO_HINT,
+  'photo.figures': PHOTO_HINT,
+  'photo.presents': PHOTO_HINT,
+  booth: 'Tap to add · drag it anywhere to strike a pose',
+  mirrortrims: 'Tap to dress up the mirror',
+  towels: 'Tap a towel to hang it on the bar',
+  lidcovers: 'Tap a cover to cozy up the lid',
+  vanity: POWDER_HINT,
+  bathextras: POWDER_HINT,
+  'powder.figures': POWDER_HINT,
+  bedding: 'Tap a duvet to make the bed',
+  pajamas: 'Tap to add · drag along a peg rail to hang them',
+  pillows: BEDROOM_HINT,
+  bedtime: BEDROOM_HINT,
+  headboard: 'Tap to dress the headboard',
+  'bedroom.figures': BEDROOM_HINT,
+  'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
+  presents: 'Tap to add · or drag up onto the floor',
+  stockings: 'Tap to add · or drag up to hang it',
+  figures: 'Tap to add · drag onto a shelf, a step or the floor',
+  accents: 'Tap to add · drag anywhere, even the floor',
+};
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const BOX_ICON = `<svg class="box-ico" viewBox="0 0 40 34" aria-hidden="true"><rect x="5" y="12" width="30" height="20" rx="2" fill="#a8723f"/>
+<rect x="3" y="7" width="34" height="8" rx="2" fill="#f0c48e"/><rect x="17" y="7" width="6" height="25" fill="#fff6e4" opacity=".75"/>
+<path d="M13 4 L20 7 L27 4" stroke="#fff6e4" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+
+const $ = (sel) => document.querySelector(sel);
+const svg = $('#scene');
+svg.innerHTML = sceneMarkup();
+const layers = Object.fromEntries([...LAYER_ORDER, 'sel'].map((k) => [k, $(`#l-${k}`)]));
+const panel = $('#panel');
+const tabsEl = $('#tabs');
+const trayEl = $('#tray');
+const hintEl = $('#tray-hint');
+const browseEl = $('#browse');
+const editEl = $('#edit');
+const toastEl = $('#toast');
+const modal = $('#unbox');
+const boxBtn = $('#box');
+const revealEl = $('#reveal');
+const prevBtn = $('#nav-prev');
+const nextBtn = $('#nav-next');
+const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), chandeliers: $('#room-chandeliers') };
+const roomUI = $('#roomui');
+const roomBtn = $('#room-btn');
+
+const state = load();
+const ui = {
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', bedroom: 'bedding' },
+  selected: null,
+  drag: null,
+  pending: null,
+  swipe: null,
+  unbox: null,
+  panning: false,
+  roomOpen: false,
+  roomTab: 'wall',
+  roomMode: 'color', // which of the style's two colors the swatches edit
+};
+
+// ---------- persistence ----------
+
+function load() {
+  const fresh = { unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT };
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(STORE_KEY));
+  } catch {
+    return fresh; // corrupt save: start over
+  }
+  if (!saved || !Array.isArray(saved.items) || !Array.isArray(saved.unlocked)) return fresh;
+  return {
+    unlocked: saved.unlocked.filter((id) => ITEMS[id]),
+    // Re-fit saved positions so items follow furniture that has moved since they were placed.
+    items: saved.items
+      .filter((it) => ITEMS[it.type])
+      .map((it) => {
+        const cat = ITEMS[it.type].cat;
+        if (CAT[cat].kind === 'garland') return it;
+        const y = saved.layout !== LAYOUT && onOldTable(it) ? it.y + TABLE_DROP : it.y;
+        return { ...it, ...constrain(cat, it.x, y, sceneAt(it.x)) };
+      }),
+    nextUid: saved.nextUid ?? 1,
+    tips: saved.tips ?? {},
+    scene: SCENE[saved.scene] ? saved.scene : 'tree',
+    room: normalizeRoom(saved.room),
+    layout: LAYOUT,
+  };
+}
+
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+// ---------- taps ----------
+
+// Left mouse button, finger contact and pen tip all report button 0.
+const isPrimary = (e) => e.button === 0;
+
+// Buttons react to a custom `tap` instead of `click`. Chrome can drop the click it synthesizes for a
+// touch that lands right after a fling-like gesture (such as pulling an item out of the tray), and
+// drag gestures can end in stray clicks. A press and release on the same button without moving
+// past TAP_SLOP is a tap; keyboard activation (click with detail 0) still works.
+let press = null;
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    const btn = isPrimary(e) && e.target.closest(TAPPABLE);
+    press = btn ? { pid: e.pointerId, x: e.clientX, y: e.clientY, btn } : null;
+  },
+  true,
+);
+window.addEventListener(
+  'pointerup',
+  (e) => {
+    const p = press;
+    press = null;
+    if (!p || p.pid !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= TAP_SLOP) return;
+    if (document.elementFromPoint(e.clientX, e.clientY)?.closest(TAPPABLE) !== p.btn) return;
+    p.btn.dispatchEvent(new Event('tap', { bubbles: true }));
+  },
+  true,
+);
+window.addEventListener('pointercancel', () => (press = null), true);
+window.addEventListener('click', (e) => e.detail === 0 && e.target.closest('button')?.dispatchEvent(new Event('tap', { bubbles: true })));
+
+// ---------- helpers ----------
+
+const catOf = (it) => ITEMS[it.type].cat;
+const layerAt = (cat, y, scene) => (isOnFloor(cat, y, scene) ? 'floor' : (CAT[cat].layer ?? cat));
+const layerOfItem = (it) => layerAt(catOf(it), it.y, sceneAt(it.x));
+const isGarland = (cat) => CAT[cat].kind === 'garland';
+const isSlot = (cat) => !!CAT[cat].slot;
+const byUid = (uid) => state.items.find((it) => it.uid === uid);
+const elFor = (uid) => svg.querySelector(`.item[data-uid="${uid}"]`);
+const isUnlocked = (id) => state.unlocked.includes(id);
+const lockedIn = (cat) => IDS[cat].filter((id) => !isUnlocked(id));
+const sceneCats = () => CATEGORIES.filter((c) => c.scenes.includes(state.scene));
+
+function toSvgPoint(e) {
+  return new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function overPanel(e) {
+  return e.clientY >= panel.getBoundingClientRect().top;
+}
+
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+function preview(id, backed = true) {
+  const def = ITEMS[id];
+  const geo = KIND_GEOMETRY[CAT[def.cat].kind];
+  if (geo) return geo.previewArt + def.draw(def.color, def.accent, geo.preview);
+  return (backed ? (CAT[def.cat].previewArt ?? '') : '') + def.draw(def.color, def.accent, PREVIEW_GARLAND);
+}
+
+// ---------- camera ----------
+
+let camX = SCENE[state.scene].x;
+const setCam = (x) => {
+  camX = x;
+  svg.setAttribute('viewBox', `${x} 0 ${VIEW_W} ${VIEW_H}`);
+};
+
+const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+
+function panTo(sceneId) {
+  if (sceneId === state.scene || ui.panning) return;
+  ui.selected = null;
+  state.scene = sceneId;
+  save();
+  renderPanel();
+  renderSelection();
+  renderNav();
+  const from = camX;
+  const to = SCENE[sceneId].x;
+  // Trips across the house (from the map) take a little longer than a step next door.
+  const dur = reducedMotion.matches ? 0 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
+  const t0 = performance.now();
+  ui.panning = true;
+  const step = (now) => {
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+    setCam(from + (to - from) * ease(t));
+    if (t < 1) return requestAnimationFrame(step);
+    ui.panning = false;
+    if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
+      toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+function panBy(dir) {
+  const i = SCENES.findIndex((s) => s.id === state.scene) + dir;
+  if (SCENES[i]) panTo(SCENES[i].id);
+}
+
+function renderNav() {
+  const i = SCENES.findIndex((s) => s.id === state.scene);
+  prevBtn.hidden = i === 0;
+  nextBtn.hidden = i === SCENES.length - 1;
+  if (i > 0) prevBtn.querySelector('span').textContent = SCENES[i - 1].name;
+  if (i < SCENES.length - 1) nextBtn.querySelector('span').textContent = SCENES[i + 1].name;
+}
+
+prevBtn.addEventListener('tap', () => panBy(-1));
+nextBtn.addEventListener('tap', () => panBy(1));
+
+// ---------- scene ----------
+
+function itemInner(it) {
+  const cat = catOf(it);
+  const def = ITEMS[it.type];
+  if (isGarland(cat)) {
+    const pts = garlandPoints(cat, it.x, it.y);
+    return `<g class="art">${def.draw(it.color, it.accent, pts)}</g><path d="${pathOf(pts)}" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round"/>`;
+  }
+  const geo = KIND_GEOMETRY[CAT[cat].kind];
+  if (geo) return `<g class="art">${def.draw(it.color, it.accent, geo.world)}</g>${def.hit(geo.world)}`;
+  return `<g class="art">${def.draw(it.color, it.accent)}</g>${def.hit}`;
+}
+
+function itemTransform(it) {
+  const cat = catOf(it);
+  if (CAT[cat].kind) return ''; // garlands, runners and tablecloths are drawn in world coordinates
+  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
+  return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
+}
+
+function itemMarkup(it) {
+  const tf = itemTransform(it);
+  return `<g class="item" data-uid="${it.uid}"${tf ? ` transform="${tf}"` : ''}>${itemInner(it)}</g>`;
+}
+
+function renderScene() {
+  const groups = Object.fromEntries(LAYER_ORDER.map((k) => [k, []]));
+  for (const it of state.items) groups[layerOfItem(it)].push(it);
+  groups.floor.sort((a, b) => a.y - b.y);
+  for (const key of LAYER_ORDER) layers[key].innerHTML = groups[key].map(itemMarkup).join('');
+  renderSelection();
+}
+
+/** Position-only update while dragging (garlands re-drape; items stepping on/off the floor change layer). */
+function movedItem(it) {
+  const el = elFor(it.uid);
+  const layer = layers[layerOfItem(it)];
+  if (el.parentNode !== layer) layer.appendChild(el);
+  if (isGarland(catOf(it))) el.innerHTML = itemInner(it);
+  else el.setAttribute('transform', itemTransform(it));
+  renderSelection();
+}
+
+function repaintItem(it) {
+  elFor(it.uid).innerHTML = itemInner(it);
+  renderSelection();
+}
+
+function renderSelection() {
+  const it = ui.selected && byUid(ui.selected);
+  if (!it) {
+    layers.sel.innerHTML = '';
+    return;
+  }
+  const el = elFor(it.uid);
+  const b = el.getBBox();
+  const tf = el.getAttribute('transform');
+  layers.sel.innerHTML = `<rect class="sel" x="${b.x - 3}" y="${b.y - 3}" width="${b.width + 6}" height="${b.height + 6}" rx="10"${tf ? ` transform="${tf}"` : ''}/>`;
+}
+
+function popIn(it) {
+  elFor(it.uid)?.classList.add('new');
+}
+
+// ---------- item lifecycle ----------
+
+function createItem(type, x, y) {
+  const def = ITEMS[type];
+  const it = { uid: state.nextUid++, type, color: def.color, ...(def.accent ? { accent: def.accent } : {}), ...constrain(def.cat, x, y, state.scene) };
+  state.items.push(it);
+  renderScene();
+  return it;
+}
+
+function autoPosition(cat) {
+  const here = state.items.filter((it) => sceneAt(it.x) === state.scene);
+  const preferred = DEFAULT_SPOT[state.scene]?.[cat];
+  if (preferred && !here.some((it) => catOf(it) === cat)) return preferred;
+  let best;
+  let bestScore = -1;
+  for (let k = 0; k < 40; k++) {
+    const c = randomSpot(cat, state.scene);
+    const same = here.filter((it) => layerOfItem(it) === layerAt(cat, c.y, state.scene));
+    const score = same.length ? Math.min(...same.map((s) => Math.hypot(s.x - c.x, s.y - c.y))) : Math.random();
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function addFromTray(type) {
+  const def = ITEMS[type];
+  let it;
+  if (isSlot(def.cat)) {
+    // One per scene at a fixed spot: the new choice replaces the old one.
+    const old = state.items.find((i) => catOf(i) === def.cat && sceneAt(i.x) === state.scene);
+    if (old) state.items.splice(state.items.indexOf(old), 1);
+    if (old?.uid === ui.selected) ui.selected = null;
+    const spot = constrain(def.cat, 0, 0, state.scene);
+    it = createItem(type, spot.x, spot.y);
+    toast(old ? `${def.name} swapped in` : `${def.name} ${CAT[def.cat].slotVerb}`);
+  } else {
+    const pos = autoPosition(def.cat);
+    it = createItem(type, pos.x, pos.y);
+    if (!state.tips.recolor) {
+      state.tips.recolor = true;
+      toast('Tip: tap anything you placed to change its color');
+    }
+  }
+  popIn(it);
+  save();
+}
+
+function removeItem(uid) {
+  state.items.splice(state.items.indexOf(byUid(uid)), 1);
+  if (ui.selected === uid) ui.selected = null;
+  renderScene();
+  renderPanel();
+  save();
+}
+
+function copySelected() {
+  const src = byUid(ui.selected);
+  const cat = catOf(src);
+  const it = { ...src, uid: state.nextUid++, ...constrain(cat, src.x + 24, src.y + (isGarland(cat) ? 44 : 8), state.scene) };
+  state.items.push(it);
+  renderScene();
+  popIn(it);
+  select(it.uid);
+  save();
+}
+
+function select(uid) {
+  ui.selected = uid;
+  if (uid) ui.roomOpen = false; // touching a decoration switches back to editing it
+  renderPanel();
+  renderSelection();
+}
+
+// ---------- room styling ----------
+
+function renderRoom() {
+  roomEls.wall.innerHTML = wallMarkup(state.room.wall);
+  roomEls.floor.innerHTML = floorMarkup(state.room.floor);
+  roomEls.rugs.innerHTML = rugsMarkup(state.room.rug);
+  roomEls.windows.innerHTML = windowsMarkup(state.room.curtains, state.room.windowDecor);
+  roomEls.chandeliers.innerHTML = chandeliersMarkup(state.room.chandelier);
+}
+
+const roomPartsHere = () => ROOM_PARTS.filter((p) => !p.scenes || p.scenes.includes(state.scene));
+const roomValue = (part) => (part.perScene ? state.room[part.id][state.scene] : state.room[part.id]);
+
+function renderRoomPanel() {
+  const parts = roomPartsHere();
+  if (!parts.some((p) => p.id === ui.roomTab)) ui.roomTab = 'wall';
+  const part = ROOM_PART[ui.roomTab];
+  const v = roomValue(part);
+  const opt = optionOf(part, v);
+  const hasAccent = opt.accent !== false;
+  if (!hasAccent) ui.roomMode = 'color';
+  $('#room-tabs').innerHTML = parts
+    .map((p) => `<button class="rtab${p.id === part.id ? ' on' : ''}" data-rtab="${p.id}" aria-pressed="${p.id === part.id}">${p.name}</button>`)
+    .join('');
+  $('#room-tray').innerHTML = part.options
+    .map((o) => `<button class="rtile${o.id === v.style ? ' on' : ''}" data-style="${o.id}" aria-pressed="${o.id === v.style}"><svg viewBox="${part.view}">${optionPreview(part, o, v)}</svg><span>${o.name}</span></button>`)
+    .join('');
+  const mode = $('#room-mode');
+  mode.hidden = !hasAccent;
+  $('#room-accent-btn').textContent = opt.accentName ?? part.accentName;
+  for (const b of mode.children) b.classList.toggle('on', b.dataset.mode === ui.roomMode);
+  $('#room-sw').innerHTML =
+    opt.id === 'none'
+      ? `<p class="room-none">Pick a style to give the ${part.name.toLowerCase()} some color</p>`
+      : swatches(ui.roomMode === 'accent' ? v.accent : v.color, part.multi && ui.roomMode === 'color', part.palette);
+}
+
+function setRoomOpen(open) {
+  ui.roomOpen = open;
+  if (open) ui.selected = null;
+  renderPanel();
+  renderSelection();
+}
+
+roomBtn.addEventListener('tap', () => setRoomOpen(!ui.roomOpen));
+$('#room-done').addEventListener('tap', () => setRoomOpen(false));
+roomUI.addEventListener('tap', (e) => {
+  const tab = e.target.closest('[data-rtab]');
+  const style = e.target.closest('[data-style]');
+  const mode = e.target.closest('[data-mode]');
+  const sw = e.target.closest('[data-color]');
+  if (tab) {
+    ui.roomTab = tab.dataset.rtab;
+    ui.roomMode = 'color';
+  } else if (mode) {
+    ui.roomMode = mode.dataset.mode;
+  } else if (style || sw) {
+    const v = roomValue(ROOM_PART[ui.roomTab]);
+    if (style) v.style = style.dataset.style;
+    else v[ui.roomMode] = sw.dataset.color;
+    renderRoom();
+    save();
+  } else return;
+  const scroll = $('#room-tray').scrollLeft;
+  renderRoomPanel();
+  $('#room-tray').scrollLeft = scroll;
+});
+
+// ---------- panel ----------
+
+function swatches(current, withMulti, palette = COLORS) {
+  const opts = palette.map((c) => ({ value: c.hex, name: c.name }));
+  if (withMulti) opts.unshift({ value: MULTI, name: 'Multicolor' });
+  return opts
+    .map(
+      ({ value, name }) =>
+        `<button class="sw${value === current ? ' on' : ''}" data-color="${value}" aria-label="${name}" style="background:${
+          value === MULTI ? `conic-gradient(${RAINBOW.join(',')},${RAINBOW[0]})` : value
+        }"></button>`,
+    )
+    .join('');
+}
+
+function renderPanel() {
+  const progress = $('#progress');
+  progress.textContent = `★ ${state.unlocked.length}/${TOTAL}`;
+  progress.setAttribute('aria-label', `${state.unlocked.length} of ${TOTAL} decorations found`);
+  const it = ui.selected && byUid(ui.selected);
+  roomUI.hidden = !ui.roomOpen;
+  roomBtn.setAttribute('aria-pressed', String(ui.roomOpen));
+  browseEl.hidden = !!it || ui.roomOpen;
+  editEl.hidden = !it || ui.roomOpen;
+  if (ui.roomOpen) return renderRoomPanel();
+  if (it) {
+    const def = ITEMS[it.type];
+    $('#edit-name').textContent = def.name;
+    $('#sw-color').innerHTML = swatches(it.color, def.multi);
+    $('#accent-row').hidden = !def.accent;
+    if (def.accent) {
+      $('#accent-label').textContent = def.accentName ?? 'Ribbon';
+      $('#sw-accent').innerHTML = swatches(it.accent, false);
+    }
+    $('#copy').hidden = isSlot(def.cat);
+    return;
+  }
+
+  const tab = ui.tabs[state.scene];
+  tabsEl.innerHTML = sceneCats()
+    .map((c) => {
+      const got = IDS[c.id].filter(isUnlocked).length;
+      const on = c.id === tab;
+      return `<button class="tab${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-tab="${c.id}">
+<svg class="tab-ico${c.iconView ? ' crop' : ''}" viewBox="${c.iconView ?? c.view}" aria-hidden="true">${preview(c.icon, false)}</svg><span>${c.short}</span><small>${got}/${IDS[c.id].length}</small></button>`;
+    })
+    .join('');
+
+  const cat = CAT[tab];
+  const owned = IDS[cat.id].filter(isUnlocked);
+  const locked = IDS[cat.id].length - owned.length;
+  let html = '';
+  if (locked) {
+    html += `<button class="tile box-tile${owned.length ? '' : ' pulse'}" data-unbox="${cat.id}">
+${BOX_ICON}<b>Unbox</b><small>${locked} inside</small></button>`;
+  }
+  html += owned
+    .map((id) => `<button class="tile" data-type="${id}" aria-label="${ITEMS[id].name}"><svg viewBox="${cat.view}">${preview(id)}</svg><span>${ITEMS[id].name}</span></button>`)
+    .join('');
+  if (!owned.length) html += `<p class="tray-empty">Your ${cat.name.toLowerCase()} are still boxed up. Tap the box to unpack them!</p>`;
+  trayEl.innerHTML = html;
+  const fallback = `Tap to add · or drag up onto the ${SCENE[state.scene].name.toLowerCase()}`;
+  hintEl.textContent = owned.length ? (HINTS[`${state.scene}.${cat.id}`] ?? HINTS[cat.id] ?? fallback) : '';
+}
+
+tabsEl.addEventListener('tap', (e) => {
+  const tab = e.target.closest('[data-tab]');
+  if (!tab) return;
+  ui.tabs[state.scene] = tab.dataset.tab;
+  renderPanel();
+  trayEl.scrollLeft = 0;
+});
+
+trayEl.addEventListener('tap', (e) => {
+  const box = e.target.closest('[data-unbox]');
+  if (box) return openUnbox(box.dataset.unbox);
+  const tile = e.target.closest('[data-type]');
+  if (tile) addFromTray(tile.dataset.type);
+});
+
+editEl.addEventListener('tap', (e) => {
+  const sw = e.target.closest('[data-color]');
+  if (!sw) return;
+  const it = byUid(ui.selected);
+  if (sw.parentElement.id === 'sw-accent') it.accent = sw.dataset.color;
+  else it.color = sw.dataset.color;
+  for (const b of sw.parentElement.children) b.classList.toggle('on', b === sw);
+  repaintItem(it);
+  save();
+});
+$('#done').addEventListener('tap', () => select(null));
+$('#remove').addEventListener('tap', () => removeItem(ui.selected));
+$('#copy').addEventListener('tap', copySelected);
+$('#clear').addEventListener('tap', () => {
+  const here = state.items.filter((it) => sceneAt(it.x) === state.scene);
+  if (!here.length || !confirm(`Take every decoration off the ${SCENE[state.scene].name.toLowerCase()}?`)) return;
+  state.items = state.items.filter((it) => !here.includes(it));
+  ui.selected = null;
+  renderScene();
+  renderPanel();
+  save();
+});
+
+// ---------- dragging & swiping ----------
+
+function beginDrag(it, pid, ox, oy) {
+  ui.drag = { uid: it.uid, pid, ox, oy };
+  document.body.classList.add('dragging');
+  // Keep receiving the pointer even if a mouse leaves the window mid-drag.
+  svg.setPointerCapture(pid);
+}
+
+/** Touch scrolls the horizontal strips natively; give the mouse drag-to-scroll and a vertical wheel. */
+function mouseScrollable(el) {
+  let s = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && isPrimary(e)) s = { pid: e.pointerId, x: e.clientX, left: el.scrollLeft, moved: false };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!s || s.pid !== e.pointerId || ui.drag) return;
+    const dx = e.clientX - s.x;
+    if (!s.moved) {
+      if (Math.abs(dx) < TAP_SLOP) return;
+      s.moved = true;
+      ui.pending = null; // a sideways scroll is not a pull out of the tray
+      el.setPointerCapture(e.pointerId);
+    }
+    el.scrollLeft = s.left - dx;
+  });
+  const end = (e) => {
+    if (s?.pid === e.pointerId) s = null;
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+}
+for (const el of [trayEl, $('#sw-color'), $('#sw-accent'), $('#room-tray'), $('#room-sw')]) mouseScrollable(el);
+
+svg.addEventListener('pointerdown', (e) => {
+  if (ui.drag || ui.panning || !isPrimary(e)) return;
+  const el = e.target.closest('.item');
+  if (!el) {
+    ui.swipe = { pid: e.pointerId, x: e.clientX, y: e.clientY };
+    if (ui.selected) select(null);
+    return;
+  }
+  const it = byUid(Number(el.dataset.uid));
+  // Last touched sits on top (floor items are depth-sorted by y instead).
+  state.items.push(state.items.splice(state.items.indexOf(it), 1)[0]);
+  if (layerOfItem(it) !== 'floor') el.parentNode.appendChild(el);
+  select(it.uid);
+  if (isSlot(catOf(it))) return;
+  const p = toSvgPoint(e);
+  beginDrag(it, e.pointerId, p.x - it.x, p.y - it.y);
+});
+
+trayEl.addEventListener('pointerdown', (e) => {
+  const tile = e.target.closest('[data-type]');
+  if (!tile || ui.panning || !isPrimary(e) || isSlot(ITEMS[tile.dataset.type].cat)) return;
+  ui.pending = { type: tile.dataset.type, pid: e.pointerId, x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('pointermove', (e) => {
+  const pend = ui.pending;
+  if (pend && pend.pid === e.pointerId) {
+    const dx = e.clientX - pend.x;
+    const dy = e.clientY - pend.y;
+    if (dy < -12 && -dy > Math.abs(dx)) {
+      // Pulled a tile upward: spawn the item under the finger and keep dragging it.
+      ui.pending = null;
+      const p = toSvgPoint(e);
+      const oy = GRAB_OY[ITEMS[pend.type].cat] ?? 0;
+      const it = createItem(pend.type, p.x, p.y - oy);
+      popIn(it);
+      beginDrag(it, e.pointerId, 0, oy);
+    }
+  }
+  const d = ui.drag;
+  if (!d || d.pid !== e.pointerId) return;
+  const it = byUid(d.uid);
+  const p = toSvgPoint(e);
+  Object.assign(it, constrain(catOf(it), p.x - d.ox, p.y - d.oy, state.scene));
+  movedItem(it);
+  panel.classList.toggle('trash-hot', overPanel(e));
+});
+
+function endPointer(e) {
+  if (ui.pending?.pid === e.pointerId) ui.pending = null;
+  const sw = ui.swipe;
+  if (sw?.pid === e.pointerId) {
+    ui.swipe = null;
+    const dx = e.clientX - sw.x;
+    const dy = e.clientY - sw.y;
+    if (e.type === 'pointerup' && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) panBy(dx < 0 ? 1 : -1);
+  }
+  const d = ui.drag;
+  if (!d || d.pid !== e.pointerId) return;
+  ui.drag = null;
+  document.body.classList.remove('dragging');
+  panel.classList.remove('trash-hot');
+  if (e.type === 'pointerup' && overPanel(e)) {
+    removeItem(d.uid);
+    return;
+  }
+  if (layerOfItem(byUid(d.uid)) === 'floor') renderScene(); // re-sort floor depth
+  save();
+}
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+
+// ---------- unboxing ----------
+
+function openUnbox(catId) {
+  const cat = CAT[catId];
+  ui.unbox = { cat: catId, stage: 'closed' };
+  $('#unbox-title').textContent = `${cat.name} box`;
+  $('#unbox-sub').textContent = 'Tap the box to open it!';
+  const label = $('#box-label');
+  label.textContent = cat.name.toUpperCase();
+  // Long names are squeezed to fit the label sticker.
+  if (cat.name.length > 9) label.setAttribute('textLength', '76');
+  else label.removeAttribute('textLength');
+  label.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  boxBtn.style.setProperty('--tape', cat.tape);
+  boxBtn.className = 'box';
+  boxBtn.hidden = false;
+  revealEl.innerHTML = '';
+  $('#unbox-actions').hidden = true;
+  modal.hidden = false;
+}
+
+function closeUnbox() {
+  modal.hidden = true;
+  ui.unbox = null;
+}
+
+function burst() {
+  const card = $('.modal-card');
+  const b = boxBtn.getBoundingClientRect();
+  const c = card.getBoundingClientRect();
+  const top = b.top - c.top + b.height * 0.4;
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('i');
+    const a = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 90;
+    s.className = 'spark';
+    s.style.cssText = `top:${top}px;--dx:${Math.cos(a) * dist}px;--dy:${Math.sin(a) * dist - 30}px;--r:${Math.random() * 540}deg;--c:${RAINBOW[i % RAINBOW.length]}`;
+    card.append(s);
+    setTimeout(() => s.remove(), 1000);
+  }
+}
+
+boxBtn.addEventListener('tap', () => {
+  const u = ui.unbox;
+  if (!u || u.stage !== 'closed') return;
+  u.stage = 'opening';
+  boxBtn.classList.add('shake');
+  navigator.vibrate?.(30);
+  setTimeout(() => {
+    boxBtn.classList.add('open');
+    burst();
+    navigator.vibrate?.([20, 40, 20]);
+  }, 600);
+  setTimeout(() => reveal(u), 1050);
+});
+
+function reveal(u) {
+  if (ui.unbox !== u) return; // closed mid-animation
+  const cat = CAT[u.cat];
+  const picks = lockedIn(u.cat)
+    .map((id) => [Math.random(), id])
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, PER_BOX)
+    .map(([, id]) => id);
+  state.unlocked.push(...picks);
+  save();
+  u.stage = 'opened';
+  boxBtn.hidden = true;
+  $('#unbox-sub').textContent = `You found ${picks.length} new ${picks.length === 1 ? 'treasure' : cat.name.toLowerCase()}!`;
+  revealEl.innerHTML = picks
+    .map(
+      (id, i) => `<div class="card" style="--i:${i}"><span class="new">NEW</span>
+<svg viewBox="${cat.view}">${preview(id)}</svg><b>${ITEMS[id].name}</b></div>`,
+    )
+    .join('');
+  $('#unbox-again').hidden = !lockedIn(u.cat).length;
+  $('#unbox-actions').hidden = false;
+  ui.tabs[state.scene] = u.cat;
+  renderPanel();
+}
+
+// ---------- house map ----------
+
+const mapModal = $('#map');
+const mapView = $('#map-view');
+mapView.style.setProperty('--aspect', MAP_ASPECT);
+
+function openMap() {
+  if (ui.panning || ui.drag) return;
+  if (ui.selected) select(null);
+  const items = state.items.map((it) => ({ ...it, scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
+  const labels = SCENES.map((s) => {
+    const { left, top } = labelSpot(s.id);
+    const here = s.id === state.scene;
+    const n = items.filter((it) => it.scene === s.id).length;
+    const count = n ? `<small aria-label="${n} decoration${n === 1 ? '' : 's'}">${n}</small>` : '';
+    return `<button class="map-label${here ? ' on' : ''}" data-room="${s.id}"${here ? ' aria-current="location"' : ''} style="left:${left}%;top:${top}%">${s.name}${count}</button>`;
+  }).join('');
+  mapView.innerHTML = mapMarkup(state.room, items, itemInner, state.scene) + labels;
+  mapModal.hidden = false;
+}
+
+function closeMap() {
+  mapModal.hidden = true;
+  mapView.replaceChildren(); // its animated copies of the scene need not keep running
+}
+
+$('#map-btn').addEventListener('tap', openMap);
+$('#map-x').addEventListener('tap', closeMap);
+mapView.addEventListener('tap', (e) => {
+  const room = e.target.closest('[data-room]');
+  if (!room) return;
+  closeMap();
+  panTo(room.dataset.room);
+});
+
+// ---------- photos ----------
+
+const PHOTO_SCALE = 3; // output pixels per scene unit
+const PHOTO_PAD = 36;
+const PHOTO_CAPTION = 150;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// The page stylesheet doesn't travel with the exported SVG: keep glows soft and let the snow fall.
+const PHOTO_CSS = `.glow{opacity:.4}.halo{opacity:.28}.flake{animation:fall linear infinite}
+@keyframes fall{from{transform:translate(0,-10px)}to{transform:translate(6px,150px)}}`;
+const photoModal = $('#photo');
+const photoImg = $('#photo-img');
+let photo = null; // { blob, url, name }
+
+/** The visible part of the scene as a standalone SVG document (no selection ring or pop-in effects). */
+function snapshotSVG() {
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', SVG_NS);
+  clone.setAttribute('viewBox', `${camX} 0 ${VIEW_W} ${VIEW_H}`);
+  clone.setAttribute('width', VIEW_W * PHOTO_SCALE);
+  clone.setAttribute('height', VIEW_H * PHOTO_SCALE);
+  clone.querySelector('#l-sel').replaceChildren();
+  for (const el of clone.querySelectorAll('.new')) el.classList.remove('new');
+  const style = document.createElementNS(SVG_NS, 'style');
+  style.textContent = PHOTO_CSS;
+  clone.prepend(style);
+  return new XMLSerializer().serializeToString(clone);
+}
+
+async function takePhoto() {
+  const flash = $('#flash');
+  flash.classList.remove('on');
+  void flash.offsetWidth; // restart the flash animation
+  flash.classList.add('on');
+
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSVG())}`;
+  await img.decode();
+  const w = VIEW_W * PHOTO_SCALE;
+  const h = VIEW_H * PHOTO_SCALE;
+  const canvas = document.createElement('canvas');
+  canvas.width = w + PHOTO_PAD * 2;
+  canvas.height = h + PHOTO_PAD + PHOTO_CAPTION;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff8ec';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, PHOTO_PAD, PHOTO_PAD, w, h);
+  const now = new Date();
+  const font = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillStyle = '#3b2a1e';
+  g.font = `800 56px ${font}`;
+  g.fillText('Deck the Halls', canvas.width / 2, h + PHOTO_PAD + 72);
+  g.fillStyle = '#8a7462';
+  g.font = `600 32px ${font}`;
+  g.fillText(`${SCENE[state.scene].name} · ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`, canvas.width / 2, h + PHOTO_PAD + 120);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+  showPhoto(blob, `deck-the-halls-${state.scene}-${stamp}.png`);
+}
+
+function showPhoto(blob, name) {
+  closePhoto();
+  photo = { blob, name, url: URL.createObjectURL(blob) };
+  photoImg.src = photo.url;
+  const file = new File([blob], name, { type: 'image/png' });
+  $('#photo-share').hidden = !navigator.canShare?.({ files: [file] });
+  photoModal.hidden = false;
+}
+
+function closePhoto() {
+  photoModal.hidden = true;
+  if (!photo) return;
+  URL.revokeObjectURL(photo.url);
+  photo = null;
+}
+
+$('#snap').addEventListener('tap', () => {
+  if (ui.panning || !modal.hidden || !photoModal.hidden) return;
+  takePhoto();
+});
+$('#photo-save').addEventListener('tap', () => {
+  const a = document.createElement('a');
+  a.href = photo.url;
+  a.download = photo.name;
+  a.click();
+  toast('Picture saved');
+});
+$('#photo-share').addEventListener('tap', async () => {
+  try {
+    await navigator.share({ files: [new File([photo.blob], photo.name, { type: 'image/png' })], title: 'Deck the Halls' });
+  } catch (err) {
+    if (err.name !== 'AbortError') toast('Sharing didn’t work — try Save instead');
+  }
+});
+$('#photo-x').addEventListener('tap', closePhoto);
+
+$('#unbox-again').addEventListener('tap', () => openUnbox(ui.unbox.cat));
+$('#unbox-close').addEventListener('tap', closeUnbox);
+$('#unbox-x').addEventListener('tap', closeUnbox);
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!mapModal.hidden) closeMap();
+    else if (!photoModal.hidden) closePhoto();
+    else if (!modal.hidden) closeUnbox();
+    else if (ui.roomOpen) setRoomOpen(false);
+    else if (ui.selected) select(null);
+  } else if (modal.hidden && photoModal.hidden && mapModal.hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    panBy(e.key === 'ArrowLeft' ? -1 : 1);
+  }
+});
+
+// ---------- boot ----------
+
+setCam(camX);
+renderRoom();
+renderScene();
+renderPanel();
+renderNav();
+if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);

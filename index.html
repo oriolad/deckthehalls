@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca Static Test</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         font-family: system-ui, sans-serif; background: #101418; color: #e6edf3; }
+  main { text-align: center; }
+  h1 { font-size: 2rem; margin: 0 0 .5rem; }
+  .ok { color: #3fb950; font-weight: 600; }
+  code { background: #1c2128; padding: 2px 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="ok">✓ Orca static test site is live</p>
+  <h1>Test Site</h1>
+  <p>Served from <code id="where"></code></p>
+</main>
+<script>
+  const h = location.host;
+  document.getElementById('where').textContent =
+    h === 'localhost' ? 'localhost (loopback)' : h;
+</script>
+</body>
+</html>
