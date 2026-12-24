@@ -978,12 +978,11 @@ function porch() {
   const snowCap = `M0 14H400V24${Array.from({ length: 10 }, (_, i) => { const x = 400 - i * 40; return `Q${x - 10} ${i % 2 ? 31 : 28} ${x - 20} 25Q${x - 30} ${i % 2 ? 27 : 30} ${x - 40} 24`; }).join('')}Z`;
   const pathTop = step.foot;
   const flag = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r1(h / 3)}" fill="#b4bcc5" stroke="#98a2ad" stroke-width="1"/>`;
-  // Sky and lawn run on past the house's corners, for screens wider than the scene.
   return `<g transform="translate(${FD} 0)">
-<rect x="-200" width="800" height="${ground}" fill="url(#sky-g)"/>${starDots([[-150, 300], [-110, 70], [-60, 120], [-30, 240], [24, 8], [96, 5], [168, 10], [252, 6], [318, 11], [388, 7], [440, 180], [470, 60], [520, 260], [570, 130]])}<circle cx="356" cy="8" r="6" fill="#fdf3c8"/>
+<rect width="400" height="${ground}" fill="url(#sky-g)"/>${starDots([[24, 8], [96, 5], [168, 10], [252, 6], [318, 11], [388, 7]])}<circle cx="356" cy="8" r="6" fill="#fdf3c8"/>
 <rect x="-6" y="18" width="412" height="34" fill="#3b3f4a"/><path d="${shingles}" stroke="#2a2d35" stroke-width="1.4" fill="none"/><rect y="46" width="400" height="6" fill="#000" opacity=".25"/>
 <path d="${snowCap}" fill="#f4f8fc"/>
-<rect x="-200" y="${ground}" width="800" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="8" fill="#9fb2c8" opacity=".35"/>
+<rect y="${ground}" width="400" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="8" fill="#9fb2c8" opacity=".35"/>
 <ellipse cx="54" cy="560" rx="70" ry="10" fill="#fff" opacity=".7"/><ellipse cx="350" cy="584" rx="80" ry="11" fill="#fff" opacity=".7"/><ellipse cx="330" cy="520" rx="44" ry="6" fill="#d6e2ee" opacity=".6"/>
 <path d="M150 ${pathTop}H250L292 ${VIEW_H}H108Z" fill="#cfd6de"/>
 ${flag(152, pathTop + 6, 44, 12)}${flag(202, pathTop + 8, 46, 12)}${flag(146, pathTop + 26, 52, 15)}${flag(204, pathTop + 28, 50, 15)}
@@ -1073,7 +1072,11 @@ function exitsMarkup() {
 
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
-/** The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too. */
+/**
+ * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too. Everything is clipped
+ * to the camera window (`#cam-rect`), so a stage wider or taller than the room leaves an empty margin instead
+ * of showing the neighbouring rooms.
+ */
 export function sceneMarkup() {
   return `<defs>
 <radialGradient id="shine" cx=".32" cy=".28" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
@@ -1091,9 +1094,12 @@ export function sceneMarkup() {
 <clipPath id="firebox-clip"><path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z"/></clipPath>
 ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
+<clipPath id="cam-clip"><rect id="cam-rect" width="${VIEW_W}" height="${VIEW_H}"/></clipPath>
 </defs>
+<g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
 <g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}${bookNook()}
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
-${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
+${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>
+</g>`;
 }

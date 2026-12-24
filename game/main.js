@@ -284,10 +284,13 @@ function preview(id, backed = true) {
 
 // ---------- camera ----------
 
+const camRect = $('#cam-rect');
 let camX = SCENE[state.scene].x;
 const setCam = (x, y = 0) => {
   camX = x;
   svg.setAttribute('viewBox', `${x} ${y} ${VIEW_W} ${VIEW_H}`);
+  camRect.setAttribute('x', x);
+  camRect.setAttribute('y', y);
 };
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
