@@ -399,17 +399,17 @@ export const ROOM_PARTS = [
   {
     id: 'floor', name: 'Floor', perScene: true, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
-    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' } },
+    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' } },
   },
   {
     id: 'rug', name: 'Rug', perScene: true, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
-    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' } },
+    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' }, closet: { style: 'round' } },
   },
   { id: 'curtains', name: 'Curtains', perScene: true, scenes: WINDOWED, palette: COLORS, accentName: 'Trim', view: '0 0 160 128', options: CURTAINS, initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' } },
   { id: 'windowDecor', name: 'Window', perScene: true, scenes: WINDOWED, palette: COLORS, multi: true, view: '0 0 160 128', options: DECOR, initial: { style: 'none', color: MULTI, accent: '#e8b931' } },
   {
     id: 'chandelier', name: 'Chandelier', perScene: true, scenes: Object.keys(CHANDELIERS), palette: CHANDELIER_COLORS, view: '0 0 160 128', options: CHANDELIER_STYLES,
-    initial: { style: 'brass', color: '#c9a227', accent: '#f4efe2' },
+    initial: { style: 'brass', color: '#c9a227', accent: '#f4efe2' }, initialFor: { closet: { style: 'crystal' } },
   },
 ];
 export const ROOM_PART = Object.fromEntries(ROOM_PARTS.map((p) => [p.id, p]));

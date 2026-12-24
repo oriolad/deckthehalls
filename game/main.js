@@ -32,11 +32,11 @@ const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).filter((id) => ITEMS[id].cat === c.id)]));
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
-// The ground floor's rooms, walked left and right; upstairs rooms are reached by the stairs.
-const GROUND = SCENES.filter((s) => !s.floor);
+// Rooms on one floor are walked left and right; the other floor is reached by the stairs.
+const sameFloor = (id) => SCENES.filter((s) => (s.floor ?? 0) === (SCENE[id].floor ?? 0));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 const LAYOUT = 3;
@@ -61,6 +61,7 @@ const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floo
 const PHOTO_HINT = 'Tap to add · drag props around the set';
 const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
 const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
+const CLOSET_HINT = 'Tap to add · drag onto a shelf, the dresser or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -101,6 +102,14 @@ const HINTS = {
   bedtime: BEDROOM_HINT,
   headboard: 'Tap to dress the headboard',
   'bedroom.figures': BEDROOM_HINT,
+  outfits: 'Tap an outfit to try it on the dress form',
+  wraps: 'Tap to drape it over the outfit',
+  hats: 'Tap to top off the dress form',
+  wardrobe: 'Tap to add · drag along the rod to hang it',
+  accessories: CLOSET_HINT,
+  closetdecor: CLOSET_HINT,
+  'closet.figures': CLOSET_HINT,
+  'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -136,7 +145,7 @@ const roomBtn = $('#room-btn');
 
 const state = load();
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', bedroom: 'bedding' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', bedroom: 'bedding', closet: 'outfits' },
   selected: null,
   drag: null,
   pending: null,
@@ -292,8 +301,9 @@ function panTo(sceneId) {
 const sceneAtFloor = (x) => SCENE[sceneAt(x)].floor;
 
 function panBy(dir) {
-  const i = GROUND.findIndex((s) => s.id === state.scene);
-  if (i >= 0 && GROUND[i + dir]) panTo(GROUND[i + dir].id);
+  const row = sameFloor(state.scene);
+  const next = row[row.findIndex((s) => s.id === state.scene) + dir];
+  if (next) panTo(next.id);
 }
 
 /** The other end of the stairs from the current room: [scene id, going up?], or null. */
@@ -305,11 +315,12 @@ function floorLink() {
 }
 
 function renderNav() {
-  const i = GROUND.findIndex((s) => s.id === state.scene);
-  prevBtn.hidden = i <= 0;
-  nextBtn.hidden = i < 0 || i === GROUND.length - 1;
-  if (i > 0) prevBtn.querySelector('span').textContent = GROUND[i - 1].name;
-  if (i >= 0 && i < GROUND.length - 1) nextBtn.querySelector('span').textContent = GROUND[i + 1].name;
+  const row = sameFloor(state.scene);
+  const i = row.findIndex((s) => s.id === state.scene);
+  prevBtn.hidden = i === 0;
+  nextBtn.hidden = i === row.length - 1;
+  if (i > 0) prevBtn.querySelector('span').textContent = row[i - 1].name;
+  if (i < row.length - 1) nextBtn.querySelector('span').textContent = row[i + 1].name;
   const link = floorLink();
   floorBtn.hidden = !link;
   if (link) {

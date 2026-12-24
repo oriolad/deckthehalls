@@ -1,5 +1,5 @@
 // Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
-import { ITEM_DEFS } from './items.js';
+import { ITEM_DEFS, starPoints } from './items.js';
 
 export const VIEW_W = 400;
 export const VIEW_H = 620;
@@ -10,6 +10,7 @@ const D = 1600; // x offset of the dining room scene
 const P = 2000; // x offset of the photo corner scene
 const B = 2400; // x offset of the powder room scene
 const BD = 2800; // x offset of the bedroom scene
+const CL = 3200; // x offset of the bedroom closet scene
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -21,6 +22,7 @@ export const SCENES = [
   { id: 'powder', name: 'Powder Room', x: B },
   // Upstairs: out of the left/right walk along the ground floor, reached `via` the staircase.
   { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1, via: 'stairs' },
+  { id: 'closet', name: 'Closet', x: CL, floor: 1 },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -46,6 +48,7 @@ export const RUG_SPOTS = {
   photo: { x: P + 200, y: 566, s: 0.95 },
   powder: { x: B + 210, y: 548, s: 0.95 },
   bedroom: { x: BD + 200, y: 566, s: 1 },
+  closet: { x: CL + 200, y: 572, s: 0.9 },
 };
 
 /**
@@ -88,9 +91,18 @@ const SURFACES = {
     { x: [BD + 24, BD + 96], y: [546, 608] }, // floor in front of the left nightstand
     { x: [BD + 304, BD + 376], y: [546, 608] }, // floor in front of the right nightstand
   ],
+  closet: [
+    { x: [CL + 296, CL + 362], y: [112, 112] }, // wardrobe top shelf
+    { x: [CL + 296, CL + 362], y: [300, 300] }, // wardrobe middle shelf
+    { x: [CL + 296, CL + 362], y: [384, 384] }, // wardrobe low shelf
+    { x: [CL + 40, CL + 112], y: [350, 350] }, // dresser
+    { x: [CL + 24, CL + 376], y: [550, 608] }, // floor in front of the dress form
+    { x: [CL + 24, CL + 122], y: [490, 608] }, // floor left of the dress form
+    { x: [CL + 278, CL + 376], y: [490, 608] }, // floor right of the dress form
+  ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], bedroom: [2, 2, 2, 0, 1, 3] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5] };
 const SURFACE_CATS = {
@@ -99,6 +111,7 @@ const SURFACE_CATS = {
   photo: new Set(['photoprops', 'figures']),
   powder: new Set(['vanity', 'bathextras', 'figures']),
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
+  closet: new Set(['accessories', 'closetdecor', 'figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
 // Bedroom peg rails: pajama hangers hook on anywhere along them.
@@ -127,6 +140,7 @@ export const CHANDELIERS = {
   mantel: { x: M + 200, y: 80 },
   stairs: { x: S + 214, y: 104 },
   dining: { x: D + 200, y: 118 },
+  closet: { x: CL + 200, y: 70 },
 };
 export const CHANDELIER_ARMS = [[-50, -6], [-25, -2], [0, 0], [25, -2], [50, -6]];
 // Bottom centre of the photo corner's backdrop roll: backdrops and studio lights hang from here.
@@ -136,6 +150,33 @@ const ROLL = { x: P + 200, y: 72 };
 export const BED_DROP = 60;
 const DUVET = { x: BD + 200, y: 400 + BED_DROP };
 const HEADBOARD = { x: BD + 200, y: 265 + BED_DROP };
+
+// Closet: the dressmaker's form stands on a podium in the middle. Outfits and wraps hang from the base of its
+// neck; hats sit HAT_RISE above that, on the neck cap. Its art is drawn around the base of the neck, so tray
+// previews can show clothes on it. Hanging clothes hook anywhere along the wardrobe rod.
+const DRESS_FORM = { x: CL + 200, y: 262 };
+export const HAT_RISE = 20;
+const CLOSET_ROD = { x: [CL + 300, CL + 358], y: 128 };
+const LINEN = '#efe4cf';
+const LINEN_SEAM = '#c9b894';
+const FORM_WOOD = '#6b4226';
+const TORSO = 'M-8 0Q-30 0 -37 8Q-41 14 -36 26Q-35 36 -34 44Q-32 70 -22 88Q-20 96 -24 106Q-34 124 -33 138L-30 148Q0 154 30 148L33 138Q34 124 24 106Q20 96 22 88Q32 70 34 44Q35 36 36 26Q41 14 37 8Q30 0 8 0Z';
+/** The form from its neck cap to its hips, without the stand. */
+export const FORM_BUST_ART = `<ellipse cy="150" rx="30" ry="4" fill="${FORM_WOOD}"/><path d="M-8 2V-16H8V2Z" fill="#e2d5bc"/><path d="M2 2V-16H8V2Z" fill="#000" opacity=".08"/>
+<path d="${TORSO}" fill="${LINEN}" stroke="${LINEN_SEAM}" stroke-width="1"/>
+<path d="M6 1Q28 3 36 10Q40 17 35 28Q33 44 33 50Q30 72 21 88Q19 97 23 106Q33 124 32 140L30 148Q18 151 6 152Z" fill="#000" opacity=".07"/>
+<path d="M-15 6Q-20 46 -13 88Q-9 112 -17 149M15 6Q20 46 13 88Q9 112 17 149" stroke="${LINEN_SEAM}" stroke-width="1" fill="none"/><path d="M0 3V151" stroke="${LINEN_SEAM}" stroke-width=".8" stroke-dasharray="2 2"/>
+<path d="M-22 88Q0 92 22 88" stroke="#8a6d4a" stroke-width="1.2" fill="none" opacity=".6"/>
+<ellipse cx="-36" cy="17" rx="4" ry="9" fill="#e2d5bc" stroke="${LINEN_SEAM}" stroke-width=".8"/><ellipse cx="36" cy="17" rx="4" ry="9" fill="#e2d5bc" stroke="${LINEN_SEAM}" stroke-width=".8"/>
+<ellipse cy="-16" rx="10.5" ry="3.4" fill="${FORM_WOOD}"/><ellipse cy="-17" rx="8" ry="2" fill="#8a5a36"/><circle cy="-22" r="4.4" fill="${FORM_WOOD}"/><circle cx="-1.4" cy="-23.4" r="1.4" fill="#a26a42"/>`;
+/** The whole form: podium, tripod stand and pole, then the bust. */
+export const DRESS_FORM_ART = `<ellipse cy="276" rx="76" ry="7" fill="#000" opacity=".28"/><path d="M-68 258V270Q0 284 68 270V258Z" fill="#efe6d6"/><path d="M-68 266Q0 280 68 266" stroke="#c9a227" stroke-width="2" fill="none"/>
+<path d="M30 260V277Q52 274 68 270V258Z" fill="#000" opacity=".08"/><ellipse cy="258" rx="68" ry="11" fill="#7a1f2b" stroke="#c9a227" stroke-width="1.6"/><ellipse cx="-14" cy="255" rx="34" ry="4" fill="#fff" opacity=".1"/>
+<path d="M0 206L-34 252M0 206L34 252" stroke="${FORM_WOOD}" stroke-width="4.4" stroke-linecap="round"/><path d="M0 206V262" stroke="#5a3620" stroke-width="4.8" stroke-linecap="round"/><circle cy="206" r="5" fill="#5a3620"/>
+<circle cx="-34" cy="253" r="2.6" fill="#2b2522"/><circle cx="34" cy="253" r="2.6" fill="#2b2522"/><circle cy="263" r="2.8" fill="#2b2522"/>
+<rect x="-3" y="150" width="6" height="56" fill="#c9a227"/><rect x=".6" y="150" width="2.4" height="56" fill="#8a6d1c" opacity=".6"/>
+<path d="M0 178H9" stroke="#8a6d1c" stroke-width="2" stroke-linecap="round"/><rect x="-4.5" y="174" width="9" height="8" rx="2" fill="#a8841c"/><circle cx="10" cy="178" r="2.4" fill="#c9a227"/>
+${FORM_BUST_ART}`;
 
 // Powder room fixtures that decorations dress. The art is drawn around each fixture's centre, so tray
 // previews can show it behind the decoration.
@@ -154,7 +195,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'outfits', 'wraps', 'hats', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -221,6 +262,10 @@ const ZONES = {
   booth: { x: [P + 30, P + 370], y: [40, 590] },
   bedding: { x: [DUVET.x, DUVET.x], y: [DUVET.y, DUVET.y] },
   headboard: { x: [HEADBOARD.x, HEADBOARD.x], y: [HEADBOARD.y, HEADBOARD.y] },
+  outfits: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y, DRESS_FORM.y] },
+  wraps: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y, DRESS_FORM.y] },
+  hats: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y - HAT_RISE, DRESS_FORM.y - HAT_RISE] },
+  wardrobe: { x: CLOSET_ROD.x, y: [CLOSET_ROD.y, CLOSET_ROD.y] },
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth).
@@ -250,6 +295,7 @@ function zone(cat, scene, y) {
       if (scene === 'stairs') return { x: [S + 200, S + 200], y: [RAIL_REF, RAIL_REF + SWAG_DEPTH] };
       if (scene === 'kitchen') return { x: [K + 200, K + 200], y: [36, 200] };
       if (scene === 'powder') return { x: [B + 200, B + 200], y: [36, 300] };
+      if (scene === 'closet') return { x: [CL + 200, CL + 200], y: [36, 200] };
       return { x: [M + 200, M + 200], y: [130, 300] };
     default:
       return ZONES[cat];
@@ -273,6 +319,7 @@ export const DEFAULT_SPOT = {
   stairs: { mgarlands: { x: S + 200, y: RAIL_REF + 12 } },
   kitchen: { mgarlands: { x: K + 200, y: 46 } },
   powder: { mgarlands: { x: B + 200, y: 46 } },
+  closet: { mgarlands: { x: CL + 200, y: 46 } },
 };
 
 /** Whether an item stands on the floor, steps or furniture (and so is depth-sorted with other standing items). */
@@ -386,6 +433,7 @@ export function garlandPoints(cat, x, y) {
     if (sceneAt(x) === 'stairs') return banisterPoints(y);
     if (sceneAt(x) === 'kitchen') return swoops([K + 10, y], [K + 390, y], 4, 9);
     if (sceneAt(x) === 'powder') return swoops([B + 10, y], [B + 390, y], 4, 9);
+    if (sceneAt(x) === 'closet') return swoops([CL + 10, y], [CL + 390, y], 4, 9);
     // Low enough and it drapes the whole shelf; higher up it spans the chimney breast.
     return y >= 262 ? swoops([M + 42, y], [M + 358, y], 3, 12) : swoops([M + 88, y], [M + 312, y], 2, 14);
   }
@@ -627,6 +675,34 @@ ${[170, 230].map((x) => `<path d="M${x - 28} 392Q${x - 30} 378 ${x - 24} 372Q${x
 </g>`;
 }
 
+function closet() {
+  const cream = '#f3ece0';
+  const creamEdge = '#d6c8ae';
+  const gold = '#c9a227';
+  const bulb = (x, y, i) => `<circle cx="${x}" cy="${y}" r="7" fill="#ffe7a3" class="halo" style="animation-delay:-${((i * 0.4) % 2.4).toFixed(1)}s"/><circle cx="${x}" cy="${y}" r="3.4" fill="#fff6d8" stroke="#e8d7a8" stroke-width=".8"/>`;
+  const shelf = (y) => `<rect x="278" y="${y}" width="102" height="6" fill="${cream}" stroke="${creamEdge}" stroke-width=".8"/><rect x="278" y="${y + 6}" width="102" height="3" fill="#000" opacity=".15"/>`;
+  const drawer = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${cream}" stroke="${creamEdge}" stroke-width="1.2"/><rect x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" rx="1.5" fill="none" stroke="${creamEdge}" stroke-width=".8"/>
+<rect x="${x + w / 2 - 6}" y="${y + h / 2 - 1.4}" width="12" height="2.8" rx="1.4" fill="${gold}"/>`;
+  const mirrorBulbs = [[46, 201], [66, 201], [86, 201], [106, 201], ...[221, 247, 273, 299].flatMap((y) => [[35, y], [117, y]])];
+  return `<ellipse cx="${CL + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${CL} 0)"><g id="art-closet-wall">
+<path d="M136 470V206A64 64 0 0 1 264 206V470Z" fill="#fff" opacity=".07"/><ellipse cx="200" cy="300" rx="64" ry="160" fill="url(#warm)"/>
+<path d="M136 470V206A64 64 0 0 1 264 206V470" fill="none" stroke="${cream}" stroke-width="5"/><path d="M143 470V207A57 57 0 0 1 257 207V470" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="2"/>
+<polygon transform="translate(200 142)" points="${starPoints(6, 2.6)}" fill="${gold}"/>
+<rect x="30" y="196" width="92" height="134" rx="10" fill="${cream}" stroke="${creamEdge}" stroke-width="1.2"/><rect x="41" y="207" width="70" height="112" rx="4" fill="url(#mirror-g)" stroke="${gold}" stroke-width="1.4"/>
+<path d="M52 236L70 216M50 260L82 226M88 300L104 282" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>${mirrorBulbs.map(([x, y], i) => bulb(x, y, i)).join('')}
+<rect x="268" y="66" width="122" height="404" fill="#000" opacity=".22"/>${shelf(112)}${shelf(300)}${shelf(384)}
+<rect x="282" y="119" width="4" height="10" fill="${gold}"/><rect x="372" y="119" width="4" height="10" fill="${gold}"/><rect x="278" y="126" width="102" height="4" rx="2" fill="${gold}"/><rect x="278" y="126.4" width="102" height="1.2" fill="#ecd27a"/>
+<rect x="268" y="66" width="10" height="404" fill="${cream}" stroke="${creamEdge}" stroke-width="1"/><rect x="380" y="66" width="10" height="404" fill="${cream}" stroke="${creamEdge}" stroke-width="1"/>
+<rect x="264" y="56" width="130" height="10" rx="2" fill="${cream}" stroke="${creamEdge}" stroke-width="1"/><rect x="264" y="63" width="130" height="2" fill="${gold}"/>
+<rect x="268" y="456" width="122" height="14" fill="${cream}" stroke="${creamEdge}" stroke-width="1"/><rect x="268" y="458" width="122" height="1.6" fill="${gold}"/>
+</g><g id="art-closet-dresser">
+<rect x="24" y="357" width="104" height="101" fill="${cream}" stroke="${creamEdge}" stroke-width="1.2"/>${drawer(29, 362, 46, 28)}${drawer(77, 362, 46, 28)}${drawer(29, 393, 94, 30)}${drawer(29, 426, 94, 29)}
+<rect x="20" y="350" width="112" height="7" rx="2" fill="${cream}" stroke="${creamEdge}" stroke-width="1"/><rect x="24" y="357" width="104" height="3" fill="#000" opacity=".12"/>
+<path d="M28 458H36L35 470H30Z M116 458H124L122 470H117Z" fill="${creamEdge}"/><rect x="29.5" y="467" width="6" height="3" fill="${gold}"/><rect x="116.5" y="467" width="6" height="3" fill="${gold}"/>
+</g><g id="art-closet-form" transform="translate(${DRESS_FORM.x - CL} ${DRESS_FORM.y})">${DRESS_FORM_ART}</g></g>`;
+}
+
 function kitchen() {
   const cab = '#9bb39a';
   const cabLine = '#86a085';
@@ -762,6 +838,6 @@ ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-bedroom">${bedroom()}</g><g id="room-chandeliers"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-bedroom">${bedroom()}</g>${closet()}<g id="room-chandeliers"></g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }

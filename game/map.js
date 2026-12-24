@@ -20,11 +20,13 @@ const CAP = '#f3ead8';
 
 // Rooms wrap around the house in the order the camera pans through them; the front yard fills the last cell.
 // Upstairs rooms float one storey up over the back of the house, clear of the ground floor's walls.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], bedroom: [0, 0] };
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], bedroom: [0, 0], closet: [1, 0] };
 const YARD = [1, 3];
 const STOREY = 760; // height of a floor above the one below, in the exploded view
 const SLAB = 24; // thickness of an upstairs floor
 const BEDROOM_FOOT = 574; // scene y where the bed's legs meet the floor
+const FORM_FOOT = 536; // scene y where the closet's dress form podium meets the floor
+const FORM_DEPTH = 150; // how far the dress form stands in front of the closet's back wall
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
@@ -105,6 +107,9 @@ ${upright(40, cutout(s, 'sideboard', [12, 336, 124, 462], [], ['art-dining-wall'
 ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
+  closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
+${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
+${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
   powder: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 462], ['l-mgarlands', 'l-accents'], ['art-powder-wall']))}${upright(0, cutout(s, 'trims', [118, 60, 400, 440], ['l-fixtures']))}
 ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-powder-front']), 492)}
 ${block(126, 0, 20, 168, 50, 106, '#4a6a7c')}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
@@ -123,6 +128,7 @@ function restingPlace(scene, x, y) {
     case 'powder':
       if (y === 328) return [60, 164]; // toilet tank
       return y === 340 ? [38, 140] : [10, z];
+    case 'closet': return y === 350 ? [15, 120] : [10, z]; // dresser top, or a wardrobe shelf
     default: return [60, z];
   }
 }
