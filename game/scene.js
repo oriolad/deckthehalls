@@ -1,4 +1,5 @@
 // Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
+import { SHEET } from './bedroom.js';
 import { ITEM_DEFS } from './items.js';
 
 export const VIEW_W = 400;
@@ -9,17 +10,23 @@ const K = 1200; // x offset of the kitchen scene
 const D = 1600; // x offset of the dining room scene
 const P = 2000; // x offset of the photo corner scene
 const B = 2400; // x offset of the powder room scene
-const BD = 2800; // x offset of the bedroom scene
+const LD = 2800; // x offset of the upstairs landing scene
+const BD = 3200; // x offset of the bedroom scene
 
+/**
+ * Scenes in world order. `floor` groups the rooms the side arrows walk through; `up` / `down` link the
+ * staircase and the upstairs landing.
+ */
 export const SCENES = [
-  { id: 'tree', name: 'Tree', x: 0 },
-  { id: 'mantel', name: 'Mantel', x: M },
-  { id: 'stairs', name: 'Staircase', x: S },
-  { id: 'kitchen', name: 'Kitchen', x: K },
-  { id: 'dining', name: 'Dining Room', x: D },
-  { id: 'photo', name: 'Photo Corner', x: P },
-  { id: 'powder', name: 'Powder Room', x: B },
-  { id: 'bedroom', name: 'Bedroom', x: BD },
+  { id: 'tree', name: 'Tree', x: 0, floor: 'ground' },
+  { id: 'mantel', name: 'Mantel', x: M, floor: 'ground' },
+  { id: 'stairs', name: 'Staircase', x: S, floor: 'ground', up: 'landing' },
+  { id: 'kitchen', name: 'Kitchen', x: K, floor: 'ground' },
+  { id: 'dining', name: 'Dining Room', x: D, floor: 'ground' },
+  { id: 'photo', name: 'Photo Corner', x: P, floor: 'ground' },
+  { id: 'powder', name: 'Powder Room', x: B, floor: 'ground' },
+  { id: 'landing', name: 'Landing', x: LD, floor: 'upstairs', down: 'stairs' },
+  { id: 'bedroom', name: 'Bedroom', x: BD, floor: 'upstairs' },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -44,6 +51,7 @@ export const RUG_SPOTS = {
   dining: { x: D + 200, y: 552, s: 1.05 },
   photo: { x: P + 200, y: 566, s: 0.95 },
   powder: { x: B + 210, y: 548, s: 0.95 },
+  landing: { x: LD + 270, y: 560, s: 0.7 },
   bedroom: { x: BD + 200, y: 566, s: 1 },
 };
 
@@ -79,6 +87,10 @@ const SURFACES = {
     { x: [B + 330, B + 356], y: [210, 210] }, // window sill
     { x: [B + 36, B + 364], y: [502, 608] }, // floor
   ],
+  landing: [
+    { x: [LD + 300, LD + 340], y: [392, 392] }, // hall table (beside its lamp)
+    { x: [LD + 176, LD + 376], y: [496, 608] }, // floor right of the stairwell
+  ],
   bedroom: [
     { x: [BD + 70, BD + 100], y: [356, 356] }, // left nightstand (beside its lamp)
     { x: [BD + 300, BD + 330], y: [356, 356] }, // right nightstand
@@ -89,7 +101,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], bedroom: [2, 2, 2, 0, 1, 3] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 1], bedroom: [2, 2, 2, 0, 1, 3] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5] };
 const SURFACE_CATS = {
@@ -97,6 +109,7 @@ const SURFACE_CATS = {
   dining: new Set(['settings', 'centerpieces', 'feast', 'figures']),
   photo: new Set(['photoprops', 'figures']),
   powder: new Set(['vanity', 'bathextras', 'figures']),
+  landing: new Set(['figures']),
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
@@ -220,12 +233,13 @@ const ZONES = {
   headboard: { x: [HEADBOARD.x, HEADBOARD.x], y: [HEADBOARD.y, HEADBOARD.y] },
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
-// Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth).
+// Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
 const FLOOR = {
   tree: { x: [44, 356], y: [508, 608] },
   mantel: { x: [M + 24, M + 376], y: [484, 608] },
   stairs: { x: [S + 24, S + 376], y: [496, 608] },
   photo: { x: [P + 56, P + 344], y: [492, 608] },
+  landing: { x: [LD + 176, LD + 376], y: [496, 608] },
 };
 const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
 const SHELF_DROP_Y = 400; // mantel pieces dragged below this leave the shelf for the floor
@@ -728,6 +742,80 @@ ${stepsArt(STEPS)}
 <circle cx="${r1(NEWEL_X)}" cy="${NEWEL.y + 6}" r="6.5" fill="#6b4226"/><circle cx="${r1(NEWEL_X - 2)}" cy="${NEWEL.y + 4}" r="2" fill="#a26a42"/>`;
 }
 
+// Upstairs landing fixtures (local coordinates): the bedroom door's leaf and the stairwell opening down.
+const BEDROOM_DOOR = { x0: 178, x1: 262, top: 242 };
+const STAIRWELL = { x1: 150, top: 470 };
+// The top of the flight down, bottom (nearest) step first; the top step sits flush with the landing floor.
+const STEPS_DOWN = Array.from({ length: 6 }, (_, i) => {
+  const k = 5 - i;
+  const cx = 66 - k * 9;
+  const w = 108 + k * 16;
+  return { cx, w, top: STAIRWELL.top + 6 + k * 26, h: 26, xl: cx - w / 2, xr: cx + w / 2 };
+});
+
+function landing() {
+  const wood = '#8a5a36';
+  const dark = '#4e2d17';
+  const trim = '#efe6d6';
+  const { x0, x1, top } = BEDROOM_DOOR;
+  const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="none" stroke="${dark}" stroke-width="1.4" opacity=".7"/>`;
+  const pw = (x1 - x0 - 30) / 2;
+  const balusters = Array.from({ length: 10 }, (_, i) => 8 + i * 14);
+  return `<ellipse cx="${LD + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
+<g transform="translate(${LD} 0)">
+<rect x="300" y="244" width="76" height="62" rx="2" fill="${wood}"/><rect x="306" y="250" width="64" height="50" fill="#1b3160"/>
+<path d="M306 284Q326 274 342 282T370 278V300H306Z" fill="#eef4fb"/><circle cx="356" cy="262" r="4" fill="#fdf3c8"/>
+<path d="M318 286l7 -12 7 12Z M330 288l6 -10 6 10Z" fill="#2a6a4a"/>
+<rect x="${x0 - 10}" y="${top - 10}" width="${x1 - x0 + 20}" height="${470 - top + 10}" fill="${trim}"/><rect x="${x0 - 14}" y="${top - 16}" width="${x1 - x0 + 28}" height="8" rx="1.5" fill="${trim}"/>
+<rect x="${x0 - 2}" y="${top - 2}" width="${x1 - x0 + 4}" height="${470 - top + 2}" fill="#000" opacity=".18"/>
+<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${470 - top}" fill="${wood}"/>
+${panel(x0 + 10, top + 12, pw, 84)}${panel(x0 + 20 + pw, top + 12, pw, 84)}${panel(x0 + 10, top + 110, pw, 98)}${panel(x0 + 20 + pw, top + 110, pw, 98)}
+<rect x="${x1 - 14}" y="356" width="6" height="16" rx="2" fill="#a8841c"/><circle cx="${x1 - 11}" cy="364" r="4" fill="#d8b74a"/><circle cx="${x1 - 12}" cy="363" r="1.4" fill="#f6e3a1"/>
+<rect x="${x0}" y="466" width="${x1 - x0}" height="4" fill="#ffd98a" opacity=".55"/>
+<circle cx="360" cy="352" r="30" fill="#ffd98a" class="halo"/>
+<rect x="358" y="366" width="4" height="22" fill="#c9a227"/><ellipse cx="360" cy="389" rx="9" ry="3.4" fill="#c9a227"/>
+<path d="M350 342H370L376 366H344Z" fill="#f4e9cf" stroke="#d8c8a4" stroke-width="1"/><path d="M344 366H376" stroke="#e8b931" stroke-width="2"/>
+<rect x="290" y="392" width="100" height="7" rx="2" fill="${dark}"/><rect x="294" y="399" width="92" height="14" fill="${wood}" stroke="${dark}" stroke-width="1"/>
+<path d="M298 413H306L303 470H300Z M374 413H382L380 470H377Z" fill="${dark}"/>
+<path d="M0 ${STAIRWELL.top}H${STAIRWELL.x1}V620H0Z" fill="#2a1d15"/>
+${stepsArt(STEPS_DOWN)}
+<path d="M${STAIRWELL.x1} ${STAIRWELL.top}V620" stroke="#000" stroke-opacity=".35" stroke-width="3"/>
+<rect x="0" y="${STAIRWELL.top - 3}" width="${STAIRWELL.x1 + 4}" height="5" fill="${wood}"/>
+<g stroke="${trim}" stroke-width="2.4" stroke-linecap="round">${balusters.map((x) => `<path d="M${x} 424V${STAIRWELL.top - 3}"/>`).join('')}</g>
+<g fill="${trim}">${balusters.map((x) => `<ellipse cx="${x}" cy="452" rx="2.4" ry="3.4"/>`).join('')}</g>
+<path d="M-4 420H${STAIRWELL.x1}" stroke="${dark}" stroke-width="7" stroke-linecap="round"/><path d="M-4 418.4H${STAIRWELL.x1}" stroke="${wood}" stroke-width="2" stroke-linecap="round"/>
+<rect x="${STAIRWELL.x1 - 6}" y="422" width="12" height="44" fill="#6b4226"/><rect x="${STAIRWELL.x1}" y="422" width="6" height="44" fill="#000" opacity=".18"/>
+<rect x="${STAIRWELL.x1 - 8}" y="462" width="16" height="10" fill="#5a3620"/><rect x="${STAIRWELL.x1 - 7.5}" y="410" width="15" height="6" rx="1.5" fill="#5a3620"/>
+<circle cx="${STAIRWELL.x1}" cy="404" r="6.5" fill="#6b4226"/><circle cx="${STAIRWELL.x1 - 2}" cy="402" r="2" fill="#a26a42"/>
+</g>`;
+}
+
+// ---------- exits ----------
+
+/**
+ * Ways between rooms drawn into the scenes (world coordinates): a sign, and optionally the doorway or
+ * flight it labels, that take you to `to` when tapped.
+ */
+const EXITS = [
+  { to: 'landing', label: 'Upstairs', arrow: 'up', x: S + 300, y: 232, hit: [LANDING.xl, LANDING.top - 50, S + 400, LANDING.top + LANDING.h] },
+  { to: 'stairs', label: 'Downstairs', arrow: 'down', x: LD + 74, y: 540, hit: [LD, STAIRWELL.top, LD + STAIRWELL.x1, VIEW_H] },
+  { to: 'bedroom', label: 'Bedroom', arrow: 'right', x: LD + (BEDROOM_DOOR.x0 + BEDROOM_DOOR.x1) / 2, y: BEDROOM_DOOR.top - 36, hit: [LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470] },
+];
+const ARROWS = { up: 'M-4 2.5L0 -1.5L4 2.5', down: 'M-4 -2.5L0 1.5L4 -2.5', right: 'M-2 -4L2 0L-2 4' };
+const SCENE_NAME = Object.fromEntries(SCENES.map((s) => [s.id, s.name]));
+
+function exitsMarkup() {
+  return EXITS.map(({ to, label, arrow, x, y, hit }) => {
+    const w = r1(34 + label.length * 7.4);
+    const icon = (ax) => `<path d="${ARROWS[arrow]}" transform="translate(${ax} 0)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const right = arrow === 'right';
+    const area = hit ? `<rect x="${hit[0]}" y="${hit[1]}" width="${hit[2] - hit[0]}" height="${hit[3] - hit[1]}" fill="transparent"/>` : '';
+    return `<g class="exit" data-room="${to}" role="button" tabindex="0" aria-label="Go to the ${SCENE_NAME[to].toLowerCase()}">${area}
+<g class="exit-sign" transform="translate(${r1(x)} ${y})"><rect x="${-w / 2}" y="-15" width="${w}" height="30" rx="15"/>
+${icon(right ? w / 2 - 14 : -w / 2 + 14)}<text x="${right ? -8 : 8}" text-anchor="middle" dominant-baseline="central">${label}</text></g></g>`;
+  }).join('');
+}
+
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
 /** The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too. */
@@ -749,6 +837,6 @@ ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}${bedroom()}<g id="room-chandeliers"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g>${bedroom()}<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }

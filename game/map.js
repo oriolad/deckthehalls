@@ -21,6 +21,8 @@ const CAP = '#f3ead8';
 // Rooms wrap around the house in the order the camera pans through them; the front yard fills the last cell.
 const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2] };
 const YARD = [1, 3];
+/** The rooms the map shows: the ground floor's. */
+export const MAPPED = SCENES.filter((s) => s.floor === 'ground');
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
@@ -181,7 +183,7 @@ ${[130, 278].map((x) => standing(x, 80, 26, `<g transform="scale(2)">${caneShape
  * and draw `layer`; `artOf` draws one around its own origin.
  */
 export function mapMarkup(room, items, artOf, currentId) {
-  const rooms = SCENES.map((s) => ({ cell: CELLS[s.id], art: () => roomArt(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId) }));
+  const rooms = MAPPED.map((s) => ({ cell: CELLS[s.id], art: () => roomArt(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId) }));
   const parts = [...rooms, { cell: YARD, art: frontYard }].sort((a, b) => a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
 ${block(-14, -14, -BASE, 2 * VIEW_W + 14, TOTAL_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}${parts.map((p) => p.art()).join('')}</svg>`;
