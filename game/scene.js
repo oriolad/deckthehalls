@@ -12,7 +12,8 @@ const B = 2400; // x offset of the powder room scene
 const LD = 2800; // x offset of the upstairs landing scene
 const BD = 3200; // x offset of the bedroom scene
 const CL = 3600; // x offset of the bedroom closet scene
-const AT = 4000; // x offset of the attic scene
+const FD = 4400; // x offset of the front door scene, a scene's width past the house so no room shows beside it
+const AT = 5200; // x offset of the attic scene, a scene's width past the front door for the same reason
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -26,6 +27,8 @@ export const SCENES = [
   { id: 'landing', name: 'Landing', x: LD, floor: 1, via: 'stairs' },
   { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1 },
   { id: 'closet', name: 'Closet', x: CL, floor: 1 },
+  // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
+  { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
   // Up through the landing's ceiling hatch.
   { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing' },
 ];
@@ -109,6 +112,10 @@ const SURFACES = {
     { x: [LD + 176, LD + 376], y: [496, 608] }, // floor right of the stairwell
     ...LANDING_SHELVES.map((s) => ({ x: [LD + s.x0 + 16, LD + s.x1 - 16], y: [s.y, s.y] })), // wall shelves
   ],
+  porch: [
+    { x: [FD + 128, FD + 272], y: [474, 474] }, // doorstep landing
+    { x: [FD + 24, FD + 376], y: [492, 608] }, // flowerbeds and lawn
+  ],
   bedroom: [
     { x: [BD + 70, BD + 100], y: [416, 416] }, // left nightstand (beside its lamp)
     { x: [BD + 300, BD + 330], y: [416, 416] }, // right nightstand
@@ -135,9 +142,9 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
-const RANDOM_SURFACE_FOR = { bathextras: [5] };
+const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
 const SURFACE_CATS = {
   kitchen: new Set(['teatime', 'pantry', 'treats', 'plants', 'figures']),
   dining: new Set(['settings', 'centerpieces', 'feast', 'figures']),
@@ -146,6 +153,7 @@ const SURFACE_CATS = {
   landing: new Set(['figures']),
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
   closet: new Set(['accessories', 'closetdecor', 'figures']),
+  porch: new Set(['bushes', 'yard']),
   attic: new Set(['figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
@@ -223,6 +231,23 @@ export const TOWEL_BAR_ART = '<circle cx="-36" r="5" fill="#a8841c"/><circle cx=
 export const LID = { x: B + 62, y: 412, rx: 33, ry: 20 };
 export const LID_ART = `<ellipse cy="4" rx="${LID.rx + 2}" ry="${LID.ry + 1}" fill="#cfd6da"/><ellipse rx="${LID.rx + 1}" ry="${LID.ry}" fill="#fbfcfd" stroke="#c3ccd1" stroke-width="1"/><ellipse cx="-6" cy="-6" rx="17" ry="6" fill="#fff"/>`;
 
+/**
+ * The front of the house (scene coordinates; `x` is the scene's offset). The facade stands on the ground at
+ * `ground`; the door leaf, the doorstep landing (top surface back to front, then its riser) and the step below it
+ * are what the room styling draws and decorations dress. Door decor hangs from `wreath`, roof lights from
+ * `eave` (the bottom of the gutter) and the doormat lies centred on `mat`.
+ */
+export const PORCH = {
+  x: FD,
+  ground: 470,
+  door: { x0: 156, x1: 244, top: 224, bottom: 462 },
+  landing: { x0: 124, x1: 276, back: 462, front: 476, foot: 490, flare: 6 },
+  step: { x0: 110, x1: 290, back: 490, front: 500, foot: 514, flare: 6 },
+  wreath: { x: FD + 200, y: 300 },
+  eave: { x: FD + 200, y: 62 },
+  mat: { x: FD + 200, y: 469 },
+};
+
 export const APEX = { x: 200, y: 86 };
 const CX = 200;
 
@@ -230,7 +255,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'outfits', 'wraps', 'hats', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'outfits', 'wraps', 'hats', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -295,6 +320,9 @@ const ZONES = {
   towels: { x: [TOWEL_BAR.x, TOWEL_BAR.x], y: [TOWEL_BAR.y, TOWEL_BAR.y] },
   lidcovers: { x: [LID.x, LID.x], y: [LID.y, LID.y] },
   booth: { x: [P + 30, P + 370], y: [40, 590] },
+  doordecor: { x: [PORCH.wreath.x, PORCH.wreath.x], y: [PORCH.wreath.y, PORCH.wreath.y] },
+  roofline: { x: [PORCH.eave.x, PORCH.eave.x], y: [PORCH.eave.y, PORCH.eave.y] },
+  doormats: { x: [PORCH.mat.x, PORCH.mat.x], y: [PORCH.mat.y, PORCH.mat.y] },
   bedding: { x: [DUVET.x, DUVET.x], y: [DUVET.y, DUVET.y] },
   headboard: { x: [HEADBOARD.x, HEADBOARD.x], y: [HEADBOARD.y, HEADBOARD.y] },
   outfits: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y, DRESS_FORM.y] },
@@ -854,6 +882,33 @@ ${stepsArt(STEPS)}
 <circle cx="${r1(NEWEL_X)}" cy="${NEWEL.y + 6}" r="6.5" fill="#6b4226"/><circle cx="${r1(NEWEL_X - 2)}" cy="${NEWEL.y + 4}" r="2" fill="#a26a42"/>`;
 }
 
+/** Out front: night sky over the roof's eave, and the snowy lawn with a path up to the doorstep (the facade is room styling). */
+function porch() {
+  const { ground, step } = PORCH;
+  const shingles = Array.from({ length: 4 }, (_, i) => {
+    const y = 26 + i * 7;
+    const joints = Array.from({ length: 17 }, (_, k) => `M${k * 24 + (i % 2) * 12} ${y}v7`).join('');
+    return `M0 ${y}H400${joints}`;
+  }).join('');
+  const snowCap = `M0 14H400V24${Array.from({ length: 10 }, (_, i) => { const x = 400 - i * 40; return `Q${x - 10} ${i % 2 ? 31 : 28} ${x - 20} 25Q${x - 30} ${i % 2 ? 27 : 30} ${x - 40} 24`; }).join('')}Z`;
+  const pathTop = step.foot;
+  const flag = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r1(h / 3)}" fill="#b4bcc5" stroke="#98a2ad" stroke-width="1"/>`;
+  // Sky and lawn run on past the house's corners, for screens wider than the scene.
+  return `<g transform="translate(${FD} 0)">
+<rect x="-200" width="800" height="${ground}" fill="url(#sky-g)"/>${starDots([[-150, 300], [-110, 70], [-60, 120], [-30, 240], [24, 8], [96, 5], [168, 10], [252, 6], [318, 11], [388, 7], [440, 180], [470, 60], [520, 260], [570, 130]])}<circle cx="356" cy="8" r="6" fill="#fdf3c8"/>
+<rect x="-6" y="18" width="412" height="34" fill="#3b3f4a"/><path d="${shingles}" stroke="#2a2d35" stroke-width="1.4" fill="none"/><rect y="46" width="400" height="6" fill="#000" opacity=".25"/>
+<path d="${snowCap}" fill="#f4f8fc"/>
+<rect x="-200" y="${ground}" width="800" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="8" fill="#9fb2c8" opacity=".35"/>
+<ellipse cx="54" cy="560" rx="70" ry="10" fill="#fff" opacity=".7"/><ellipse cx="350" cy="584" rx="80" ry="11" fill="#fff" opacity=".7"/><ellipse cx="330" cy="520" rx="44" ry="6" fill="#d6e2ee" opacity=".6"/>
+<path d="M150 ${pathTop}H250L292 ${VIEW_H}H108Z" fill="#cfd6de"/>
+${flag(152, pathTop + 6, 44, 12)}${flag(202, pathTop + 8, 46, 12)}${flag(146, pathTop + 26, 52, 15)}${flag(204, pathTop + 28, 50, 15)}
+${flag(138, pathTop + 50, 60, 18)}${flag(204, pathTop + 52, 58, 18)}${flag(126, pathTop + 78, 72, 22)}${flag(204, pathTop + 80, 70, 22)}
+<path d="M150 ${pathTop}Q144 ${pathTop + 40} 128 ${VIEW_H - 20}L108 ${VIEW_H}H118Q134 ${pathTop + 50} 150 ${pathTop}Z M250 ${pathTop}Q256 ${pathTop + 40} 272 ${VIEW_H - 20}L292 ${VIEW_H}H282Q266 ${pathTop + 50} 250 ${pathTop}Z" fill="#f4f8fc"/>
+</g>`;
+}
+
+/** Snow falling in front of the house. */
+const porchSnow = () => [0, 150, 300, 450].map((y, i) => flakes(FD + i * 9, 400 - i * 9, y, 16)).join('');
 // Upstairs landing fixtures (local coordinates): the bedroom door's leaf and the stairwell opening down.
 const BEDROOM_DOOR = { x0: 178, x1: 262, top: 242 };
 const STAIRWELL = { x1: 150, top: 470 };
@@ -986,12 +1041,14 @@ export function sceneMarkup() {
 <linearGradient id="floor-shade" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
 <linearGradient id="mirror-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e6ea"/><stop offset="1" stop-color="#8fa3ab"/></linearGradient>
 <linearGradient id="sky-g" x2="0" y2="1"><stop offset="0" stop-color="#0b1d3a"/><stop offset="1" stop-color="#2a4478"/></linearGradient>
+<linearGradient id="snow-g" x2="0" y2="1"><stop offset="0" stop-color="#cfdbe8"/><stop offset=".35" stop-color="#e6eef6"/><stop offset="1" stop-color="#f7fafd"/></linearGradient>
 <clipPath id="win-clip"><rect x="24" y="46" width="92" height="128"/></clipPath>
 <clipPath id="firebox-clip"><path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z"/></clipPath>
 ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}${attic()}<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}${attic()}
+<g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }
