@@ -3,6 +3,7 @@ import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
 import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import {
+  BED_DROP,
   DEFAULT_SPOT,
   LAYER_ORDER,
   PREVIEW_GARLAND,
@@ -31,18 +32,30 @@ const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).filter((id) => ITEMS[id].cat === c.id)]));
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+// The ground floor's rooms, walked left and right; upstairs rooms are reached by the stairs.
+const GROUND = SCENES.filter((s) => !s.floor);
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
 const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14 };
-// Save layout 2 lowered the dining table by 60 units; older saves carry what stood on it down with it.
-const LAYOUT = 2;
-const TABLE_DROP = 60;
-const DINING_STANDING = new Set(['settings', 'centerpieces', 'feast', 'figures']);
-const onOldTable = (it) =>
-  sceneAt(it.x) === 'dining' &&
-  DINING_STANDING.has(ITEMS[it.type].cat) &&
-  it.x >= TABLE.frontL && it.x <= TABLE.frontR &&
-  it.y >= TABLE.backY - TABLE_DROP && it.y <= TABLE.frontY - TABLE_DROP;
+// Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
+// down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
+const LAYOUT = 3;
+const MOVES = [
+  {
+    layout: 2, scene: 'dining', dy: 60, cats: new Set(['settings', 'centerpieces', 'feast', 'figures']),
+    x: [TABLE.frontL, TABLE.frontR], y: [TABLE.backY - 60, TABLE.frontY - 60],
+  },
+  { layout: 3, scene: 'bedroom', dy: BED_DROP, cats: new Set(['pillows', 'bedtime', 'figures']), x: [-Infinity, Infinity], y: [350, 446] },
+];
+const movedY = (it, layout) =>
+  MOVES.reduce(
+    (y, m) =>
+      layout < m.layout && sceneAt(it.x) === m.scene && m.cats.has(ITEMS[it.type].cat) &&
+      it.x >= m.x[0] && it.x <= m.x[1] && it.y >= m.y[0] && it.y <= m.y[1]
+        ? y + m.dy
+        : y,
+    it.y,
+  );
 const KITCHEN_HINT = 'Tap to add · drag onto the counter, a shelf or the floor';
 const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floor';
 const PHOTO_HINT = 'Tap to add · drag props around the set';
@@ -116,6 +129,7 @@ const boxBtn = $('#box');
 const revealEl = $('#reveal');
 const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
+const floorBtn = $('#nav-floor');
 const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), chandeliers: $('#room-chandeliers') };
 const roomUI = $('#roomui');
 const roomBtn = $('#room-btn');
@@ -153,8 +167,7 @@ function load() {
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
-        const y = saved.layout !== LAYOUT && onOldTable(it) ? it.y + TABLE_DROP : it.y;
-        return { ...it, ...constrain(cat, it.x, y, sceneAt(it.x)) };
+        return { ...it, ...constrain(cat, it.x, movedY(it, saved.layout ?? 1), sceneAt(it.x)) };
       }),
     nextUid: saved.nextUid ?? 1,
     tips: saved.tips ?? {},
@@ -237,9 +250,9 @@ function preview(id, backed = true) {
 // ---------- camera ----------
 
 let camX = SCENE[state.scene].x;
-const setCam = (x) => {
+const setCam = (x, y = 0) => {
   camX = x;
-  svg.setAttribute('viewBox', `${x} 0 ${VIEW_W} ${VIEW_H}`);
+  svg.setAttribute('viewBox', `${x} ${y} ${VIEW_W} ${VIEW_H}`);
 };
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -254,13 +267,19 @@ function panTo(sceneId) {
   renderNav();
   const from = camX;
   const to = SCENE[sceneId].x;
+  // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
+  const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
   // Trips across the house (from the map) take a little longer than a step next door.
-  const dur = reducedMotion.matches ? 0 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
+  const dur = reducedMotion.matches ? 0 : climb ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
   const t0 = performance.now();
   ui.panning = true;
   const step = (now) => {
     const t = dur ? Math.min(1, (now - t0) / dur) : 1;
-    setCam(from + (to - from) * ease(t));
+    if (climb) {
+      const p = ease(t) * 2;
+      if (p < 1) setCam(from, -climb * VIEW_H * p);
+      else setCam(to, climb * VIEW_H * (2 - p));
+    } else setCam(from + (to - from) * ease(t));
     if (t < 1) return requestAnimationFrame(step);
     ui.panning = false;
     if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
@@ -270,21 +289,41 @@ function panTo(sceneId) {
   requestAnimationFrame(step);
 }
 
+const sceneAtFloor = (x) => SCENE[sceneAt(x)].floor;
+
 function panBy(dir) {
-  const i = SCENES.findIndex((s) => s.id === state.scene) + dir;
-  if (SCENES[i]) panTo(SCENES[i].id);
+  const i = GROUND.findIndex((s) => s.id === state.scene);
+  if (i >= 0 && GROUND[i + dir]) panTo(GROUND[i + dir].id);
+}
+
+/** The other end of the stairs from the current room: [scene id, going up?], or null. */
+function floorLink() {
+  const here = SCENE[state.scene];
+  if (here.via) return [here.via, false];
+  const up = SCENES.find((s) => s.via === here.id);
+  return up ? [up.id, true] : null;
 }
 
 function renderNav() {
-  const i = SCENES.findIndex((s) => s.id === state.scene);
-  prevBtn.hidden = i === 0;
-  nextBtn.hidden = i === SCENES.length - 1;
-  if (i > 0) prevBtn.querySelector('span').textContent = SCENES[i - 1].name;
-  if (i < SCENES.length - 1) nextBtn.querySelector('span').textContent = SCENES[i + 1].name;
+  const i = GROUND.findIndex((s) => s.id === state.scene);
+  prevBtn.hidden = i <= 0;
+  nextBtn.hidden = i < 0 || i === GROUND.length - 1;
+  if (i > 0) prevBtn.querySelector('span').textContent = GROUND[i - 1].name;
+  if (i >= 0 && i < GROUND.length - 1) nextBtn.querySelector('span').textContent = GROUND[i + 1].name;
+  const link = floorLink();
+  floorBtn.hidden = !link;
+  if (link) {
+    floorBtn.querySelector('b').textContent = link[1] ? '▲' : '▼';
+    floorBtn.querySelector('span').textContent = link[1] ? `Upstairs · ${SCENE[link[0]].name}` : 'Downstairs';
+  }
 }
 
 prevBtn.addEventListener('tap', () => panBy(-1));
 nextBtn.addEventListener('tap', () => panBy(1));
+floorBtn.addEventListener('tap', () => {
+  const link = floorLink();
+  if (link) panTo(link[0]);
+});
 
 // ---------- scene ----------
 

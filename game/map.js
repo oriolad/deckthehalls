@@ -19,17 +19,22 @@ const BASE = 40;
 const CAP = '#f3ead8';
 
 // Rooms wrap around the house in the order the camera pans through them; the front yard fills the last cell.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2] };
+// Upstairs rooms float one storey up over the back of the house, clear of the ground floor's walls.
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], bedroom: [0, 0] };
 const YARD = [1, 3];
+const STOREY = 760; // height of a floor above the one below, in the exploded view
+const SLAB = 24; // thickness of an upstairs floor
+const BEDROOM_FOOT = 574; // scene y where the bed's legs meet the floor
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
-const originOf = ([col, row]) => project(col * VIEW_W, row * DEPTH);
+const originOf = ([col, row], level = 0) => project(col * VIEW_W, row * DEPTH, level * STOREY);
 
 const TOTAL_DEPTH = (ROWS - 1) * DEPTH + FRONT_DEPTH;
+const TOP_LEVEL = Math.max(...SCENES.map((s) => s.floor ?? 0));
 const VIEW = {
   x: project(0, TOTAL_DEPTH)[0] - 40,
-  y: project(0, 0, WALL)[1] - 40,
+  y: project(0, 0, TOP_LEVEL * STOREY + WALL)[1] - 40,
 };
 VIEW.w = Math.ceil(project(2 * VIEW_W, 0)[0] + 40 - VIEW.x);
 VIEW.h = Math.ceil(project(2 * VIEW_W, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
@@ -99,6 +104,7 @@ ${block(18, 0, 0, 100, 40, 134, '#6b4226')}${block(290, 0, 0, 96, 40, 330, '#6b4
 ${upright(40, cutout(s, 'sideboard', [12, 336, 124, 462], [], ['art-dining-wall']))}${upright(40, cutout(s, 'hutch', [284, 138, 392, 462], [], ['art-dining-wall']))}
 ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
+  bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   powder: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 462], ['l-mgarlands', 'l-accents'], ['art-powder-wall']))}${upright(0, cutout(s, 'trims', [118, 60, 400, 440], ['l-fixtures']))}
 ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-powder-front']), 492)}
 ${block(126, 0, 20, 168, 50, 106, '#4a6a7c')}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
@@ -107,6 +113,7 @@ ${block(126, 0, 20, 168, 50, 106, '#4a6a7c')}${block(118, 0, 126, 184, 50, 14, '
 /** Where something standing in a scene sits in its room: [depth, height]. */
 function restingPlace(scene, x, y) {
   if (scene.id === 'dining' && y >= 440 && y <= 490) return [138 + ((y - 448) / 36) * 92, 88]; // table top
+  if (scene.id === 'bedroom' && y < 540) return [44, BEDROOM_FOOT - y]; // bed and nightstands, on the room's cutout
   if (y >= 484) return [Math.min(SEEN, 130 + ((y - 484) / 124) * (SEEN - 130)), 0]; // floor
   const z = WALL_FOOT - y;
   switch (scene.id) {
@@ -135,7 +142,9 @@ function standingItems(scene, items, artOf) {
 function roomArt(scene, room, items, artOf, current) {
   const cell = CELLS[scene.id];
   const [col, row] = cell;
-  const depth = row === ROWS - 1 ? FRONT_DEPTH : DEPTH;
+  const level = scene.floor ?? 0;
+  // Nothing stands in front of an upstairs room, so its floor ends where a ground floor room's is hidden.
+  const depth = level ? SEEN : row === ROWS - 1 ? FRONT_DEPTH : DEPTH;
   const wall = room.wall.color;
   const floor = room.floor[scene.id];
   const rug = room.rug[scene.id];
@@ -143,8 +152,9 @@ function roomArt(scene, room, items, artOf, current) {
   const divider = col === 0 ? '' : block(-6, 0, 0, 12, depth, 30, shade(CAP, -0.12), { top: CAP });
   const seen = Math.min(depth, SEEN);
   const outline = [[0, 0], [VIEW_W, 0], [VIEW_W, seen], [0, seen]];
-  return `<g transform="translate(${originOf(cell).join(' ')})"><g class="map-art">
-${outer}${flat(surface(optionOf(ROOM_PART.floor, floor), floor.color, floor.accent, `map-floor-${scene.id}`, 0, 0, VIEW_W, depth))}
+  const slab = level ? block(-14, -14, -SLAB, VIEW_W + 14, depth + 14, SLAB, '#d9e4ee', { top: CAP }) : '';
+  return `<g transform="translate(${originOf(cell, level).join(' ')})"><g class="map-art">
+${slab}${outer}${flat(surface(optionOf(ROOM_PART.floor, floor), floor.color, floor.accent, `map-floor-${scene.id}`, 0, 0, VIEW_W, depth))}
 ${flat(`<g transform="translate(200 ${SEEN * 0.66}) scale(.95 2.2)">${optionOf(ROOM_PART.rug, rug).draw(rug.color, rug.accent)}</g>`)}
 ${block(0, -14, 0, VIEW_W, 14, WALL, wall, { top: CAP, side: CAP })}${upright(0, cutout(scene, 'back', [0, 60, 400, 470], ['room-wall', 'art-windows', 'room-floor', 'room-windows']))}${divider}
 ${current ? poly(outline, 'none', ' stroke="#ffd766" stroke-width="10" stroke-linejoin="round"') : ''}
@@ -181,15 +191,15 @@ ${[130, 278].map((x) => standing(x, 80, 26, `<g transform="scale(2)">${caneShape
  * and draw `layer`; `artOf` draws one around its own origin.
  */
 export function mapMarkup(room, items, artOf, currentId) {
-  const rooms = SCENES.map((s) => ({ cell: CELLS[s.id], art: () => roomArt(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId) }));
-  const parts = [...rooms, { cell: YARD, art: frontYard }].sort((a, b) => a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
+  const rooms = SCENES.map((s) => ({ cell: CELLS[s.id], level: s.floor ?? 0, art: () => roomArt(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId) }));
+  const parts = [...rooms, { cell: YARD, level: 0, art: frontYard }].sort((a, b) => a.level - b.level || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
 ${block(-14, -14, -BASE, 2 * VIEW_W + 14, TOTAL_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}${parts.map((p) => p.art()).join('')}</svg>`;
 }
 
 /** Where a room's label goes, as percentages of the map: over the front of its visible floor. */
 export function labelSpot(sceneId) {
-  const [ox, oy] = originOf(CELLS[sceneId]);
+  const [ox, oy] = originOf(CELLS[sceneId], SCENES.find((s) => s.id === sceneId).floor ?? 0);
   const [x, y] = project(VIEW_W / 2, SEEN);
   return { left: r1(((ox + x - VIEW.x) / VIEW.w) * 100), top: r1(((oy + y - VIEW.y) / VIEW.h) * 100) };
 }

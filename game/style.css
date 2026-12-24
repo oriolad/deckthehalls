@@ -35,7 +35,8 @@ header {
   padding: calc(env(safe-area-inset-top) + 10px) 14px 6px;
 }
 h1 { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: 19px; white-space: nowrap; }
-.logo { width: 22px; height: 26px; }
+h1 .title { overflow: hidden; text-overflow: ellipsis; }
+.logo { flex: none; width: 22px; height: 26px; }
 #progress {
   font-size: 12px;
   font-weight: 700;
@@ -106,27 +107,10 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav b { font-size: 22px; line-height: 1; }
 .nav-next { right: 0; border-radius: 999px 0 0 999px; padding-right: 8px; }
 .nav-prev { left: 0; border-radius: 0 999px 999px 0; padding-left: 8px; }
+.nav-floor { top: 10px; left: 50%; border-radius: 999px; padding: 6px 14px 6px 10px; min-height: 40px; transform: translateX(-50%); }
+.nav-floor b { font-size: 13px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 
-#map-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 6px 13px 6px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 248, 236, .92);
-  color: #3b2a1e;
-  font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
-}
-#map-btn svg { width: 20px; height: 20px; }
-body.dragging #map-btn { opacity: 0; pointer-events: none; }
 
 .flame {
   transform-box: fill-box;
@@ -532,10 +516,13 @@ body.dragging #trash { display: flex; }
 .room-colors .swatches { padding-top: 6px; }
 .room-none { margin: 6px 14px; font-size: 12px; color: #9a8470; }
 
-@media (max-width: 420px) {
-  h1 { font-size: 16px; }
+@media (max-width: 480px) {
+  header { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  h1 { gap: 4px; font-size: 15px; }
+  #progress { padding: 4px 8px; font-size: 11px; }
+  .ghost.icon { width: 30px; }
 }
-@media (max-width: 350px) {
+@media (max-width: 370px) {
   h1 .title { display: none; }
 }
 

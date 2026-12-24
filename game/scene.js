@@ -19,7 +19,8 @@ export const SCENES = [
   { id: 'dining', name: 'Dining Room', x: D },
   { id: 'photo', name: 'Photo Corner', x: P },
   { id: 'powder', name: 'Powder Room', x: B },
-  { id: 'bedroom', name: 'Bedroom', x: BD },
+  // Upstairs: out of the left/right walk along the ground floor, reached `via` the staircase.
+  { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1, via: 'stairs' },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -80,12 +81,12 @@ const SURFACES = {
     { x: [B + 36, B + 364], y: [502, 608] }, // floor
   ],
   bedroom: [
-    { x: [BD + 70, BD + 100], y: [356, 356] }, // left nightstand (beside its lamp)
-    { x: [BD + 300, BD + 330], y: [356, 356] }, // right nightstand
-    { x: [BD + 138, BD + 262], y: [392, 440] }, // on the bed
-    { x: [BD + 24, BD + 376], y: [536, 608] }, // floor in front of the bed
-    { x: [BD + 24, BD + 92], y: [490, 608] }, // floor left of the bed
-    { x: [BD + 308, BD + 376], y: [490, 608] }, // floor right of the bed
+    { x: [BD + 70, BD + 100], y: [416, 416] }, // left nightstand (beside its lamp)
+    { x: [BD + 300, BD + 330], y: [416, 416] }, // right nightstand
+    { x: [BD + 138, BD + 262], y: [452, 500] }, // on the bed
+    { x: [BD + 24, BD + 376], y: [588, 608] }, // floor in front of the bed
+    { x: [BD + 24, BD + 96], y: [546, 608] }, // floor in front of the left nightstand
+    { x: [BD + 304, BD + 376], y: [546, 608] }, // floor in front of the right nightstand
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
@@ -130,9 +131,11 @@ export const CHANDELIERS = {
 export const CHANDELIER_ARMS = [[-50, -6], [-25, -2], [0, 0], [25, -2], [50, -6]];
 // Bottom centre of the photo corner's backdrop roll: backdrops and studio lights hang from here.
 const ROLL = { x: P + 200, y: 72 };
-// Bedroom: the duvet's turned-down sheet (centre) and the top of the headboard's arch.
-const DUVET = { x: BD + 200, y: 400 };
-const HEADBOARD = { x: BD + 200, y: 265 };
+// Bedroom: the bed, headboard and nightstands stand BED_DROP below where they were first drawn. The duvet
+// hangs from the centre of the turned-down sheet; headboard decor from the top of the headboard's arch.
+export const BED_DROP = 60;
+const DUVET = { x: BD + 200, y: 400 + BED_DROP };
+const HEADBOARD = { x: BD + 200, y: 265 + BED_DROP };
 
 // Powder room fixtures that decorations dress. The art is drawn around each fixture's centre, so tray
 // previews can show it behind the decoration.
@@ -480,6 +483,13 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <path d="M318 192Q332 182 344 188T368 184V210H318Z" fill="#eef4fb"/></g>
 <rect x="318" y="80" width="50" height="130" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M318 145H368" stroke="#efe3cc" stroke-width="4"/>
 <rect x="310" y="210" width="66" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${BD} 0)">
+<clipPath id="bedroom-win-clip"><rect x="152" y="74" width="96" height="136"/></clipPath>
+<g clip-path="url(#bedroom-win-clip)"><rect x="152" y="74" width="96" height="136" fill="url(#sky-g)"/>${starDots([[166, 90], [230, 86], [198, 104], [238, 128], [162, 132]])}
+<circle cx="174" cy="104" r="8" fill="#fdf3c8"/>${flakes(152, 96, 70, 12)}<path d="M152 190Q178 178 200 186T248 182V210H152Z" fill="#eef4fb"/></g>
+<rect x="152" y="74" width="96" height="136" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 74V210M152 142H248" stroke="#efe3cc" stroke-width="4"/>
+<rect x="144" y="210" width="112" height="8" rx="2" fill="#e6d7bd"/>
 </g>`;
 }
 
@@ -582,6 +592,7 @@ ${[358, 390.5, 423].map((y) => `${panel(180, y, 60, 31)}${knob(210, y + 15.5)}`)
 }
 
 function bedroom() {
+  const sheet = '#fbfaf6';
   const wood = '#7a4a2c';
   const dark = '#4e2d17';
   const light = '#a26a42';
@@ -598,19 +609,21 @@ ${Array.from({ length: 4 }, (_, i) => { const x = r1(x0 + 12 + ((x1 - x0 - 24) *
   return `<ellipse cx="${BD + 200}" cy="330" rx="230" ry="240" fill="url(#warm)"/>
 <g transform="translate(${BD} 0)">
 ${rail(14, 124)}${rail(276, 386)}
+<g transform="translate(0 ${BED_DROP})">
 ${nightstand(36, 72, 52)}${nightstand(292, 72, 348)}
-<path d="M112 392V282M288 392V282" stroke="${dark}" stroke-width="12" stroke-linecap="round"/>
+<path d="M112 470V282M288 470V282" stroke="${dark}" stroke-width="12" stroke-linecap="round"/>
 <path d="M118 392V292Q200 238 282 292V392Z" fill="${wood}" stroke="${dark}" stroke-width="1.6"/>
 <path d="M130 392V298Q200 254 270 298V392Z" fill="none" stroke="${dark}" stroke-width="1.4" opacity=".6"/>
 <path d="M150 300Q200 272 250 300" stroke="${light}" stroke-width="2" fill="none" opacity=".6"/>
 <circle cx="112" cy="278" r="7" fill="${light}" stroke="${dark}" stroke-width="1"/><circle cx="288" cy="278" r="7" fill="${light}" stroke="${dark}" stroke-width="1"/>
-<path d="M136 380H264L286 446H114Z" fill="${SHEET}" stroke="#d9d4c8" stroke-width="1"/>
+<path d="M136 380H264L286 446H114Z" fill="${sheet}" stroke="#d9d4c8" stroke-width="1"/>
 <rect x="114" y="446" width="172" height="20" fill="#eeeae0" stroke="#d9d4c8" stroke-width="1"/>
 ${[170, 230].map((x) => `<path d="M${x - 28} 392Q${x - 30} 378 ${x - 24} 372Q${x} 366 ${x + 24} 372Q${x + 30} 378 ${x + 28} 392Q${x} 398 ${x - 28} 392Z" fill="#fdfcf8" stroke="#d9d4c8" stroke-width="1"/>
 <path d="M${x - 16} 380Q${x} 376 ${x + 16} 380" stroke="#e6e1d4" stroke-width="1.4" fill="none"/>`).join('')}
 <rect x="108" y="466" width="184" height="34" rx="3" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="108" y="466" width="184" height="3" fill="${light}"/>
 <rect x="116" y="473" width="168" height="20" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".6"/>
 <rect x="110" y="500" width="12" height="14" fill="${dark}"/><rect x="278" y="500" width="12" height="14" fill="${dark}"/>
+</g>
 </g>`;
 }
 
@@ -749,6 +762,6 @@ ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}${bedroom()}<g id="room-chandeliers"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-bedroom">${bedroom()}</g><g id="room-chandeliers"></g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }
