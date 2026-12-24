@@ -126,6 +126,13 @@ body.dragging #exits { pointer-events: none; }
   50% { transform: scale(.93, 1.08) skewX(3deg); }
   100% { transform: scale(1.05, .93) skewX(-3deg); }
 }
+/* The landing's attic pull-cord sways gently from where it leaves the hatch. */
+.pullcord {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sway 3.2s ease-in-out infinite alternate;
+}
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 

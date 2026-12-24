@@ -836,6 +836,10 @@ ${stepsArt(STEPS)}
 // Upstairs landing fixtures (local coordinates): the bedroom door's leaf and the stairwell opening down.
 const BEDROOM_DOOR = { x0: 178, x1: 262, top: 242 };
 const STAIRWELL = { x1: 150, top: 470 };
+// The ceiling strip seen above the wall, and the attic hatch in it: `x0`–`x1` along its near edge, the pull-cord
+// hanging from `cord` (clear of the stairs button at the top centre and the side arrow on the right).
+const CEILING_H = 32;
+const HATCH = { x0: 254, x1: 362, cord: 300, pull: 128 };
 // The top of the flight down, bottom (nearest) step first; the top step sits flush with the landing floor.
 const STEPS_DOWN = Array.from({ length: 6 }, (_, i) => {
   const k = 5 - i;
@@ -852,8 +856,17 @@ function landing() {
   const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="none" stroke="${dark}" stroke-width="1.4" opacity=".7"/>`;
   const pw = (x1 - x0 - 30) / 2;
   const balusters = Array.from({ length: 10 }, (_, i) => 8 + i * 14);
+  const h = HATCH;
+  const ceiling = `<rect width="400" height="${CEILING_H}" fill="#e9dfcc"/><rect y="${CEILING_H - 8}" width="400" height="8" fill="#000" opacity=".06"/>
+<path d="M${h.x0 + 8} 3H${h.x1 - 8}L${h.x1} ${CEILING_H - 4}H${h.x0}Z" fill="${trim}" stroke="#d2c4a8" stroke-width="1"/>
+<path d="M${h.x0 + 14} 6H${h.x1 - 14}L${h.x1 - 7} ${CEILING_H - 7}H${h.x0 + 7}Z" fill="#ddd0b6"/><path d="M${h.x0 + 18} 9H${h.x1 - 18}L${h.x1 - 12} ${CEILING_H - 10}H${h.x0 + 12}Z" fill="none" stroke="#c8b998" stroke-width="1"/>
+<circle cx="${h.x0 + 18}" cy="${CEILING_H - 8}" r="1.6" fill="#a8841c"/><circle cx="${h.x1 - 18}" cy="${CEILING_H - 8}" r="1.6" fill="#a8841c"/>
+<rect y="${CEILING_H}" width="400" height="5" fill="${trim}"/><rect y="${CEILING_H + 5}" width="400" height="3" fill="#d6c9b0"/><rect y="${CEILING_H + 8}" width="400" height="2" fill="#000" opacity=".15"/>
+<g class="pullcord"><circle cx="${h.cord}" cy="${CEILING_H - 6}" r="2" fill="#c9a227"/><path d="M${h.cord} ${CEILING_H - 6}V${h.pull}" stroke="#f4efe6" stroke-width="1.4"/>
+<rect x="${h.cord - 2}" y="${h.pull - 2}" width="4" height="4" rx="1" fill="#c9a227"/><rect x="${h.cord - 3.5}" y="${h.pull + 2}" width="7" height="16" rx="3.5" fill="${wood}"/><rect x="${h.cord - 1.5}" y="${h.pull + 4}" width="2" height="12" rx="1" fill="#b07a4c"/></g>`;
   return `<ellipse cx="${LD + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
 <g transform="translate(${LD} 0)">
+${ceiling}
 ${LANDING_SHELVES.map((s) => `<rect x="${s.x0}" y="${s.y}" width="${s.x1 - s.x0}" height="6" rx="1.5" fill="#9a6a40"/><rect x="${s.x0}" y="${s.y}" width="${s.x1 - s.x0}" height="1.6" fill="#c08a56"/>
 <path d="M${s.x0 + 14} ${s.y + 6}v10l10 -10Z M${s.x1 - 14} ${s.y + 6}v10l-10 -10Z" fill="#7a5130"/><rect x="${s.x0}" y="${s.y + 6}" width="${s.x1 - s.x0}" height="3" fill="#000" opacity=".12"/>`).join('')}
 <rect x="${x0 - 10}" y="${top - 10}" width="${x1 - x0 + 20}" height="${470 - top + 10}" fill="${trim}"/><rect x="${x0 - 14}" y="${top - 16}" width="${x1 - x0 + 28}" height="8" rx="1.5" fill="${trim}"/>
