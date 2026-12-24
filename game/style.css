@@ -111,14 +111,10 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav-floor b { font-size: 13px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 
-/* Doorways in the scenes that lead to other rooms, and their signs (drawn in scene units, so they pan with the room). */
+/* Doorways in the scenes that lead to other rooms (drawn in scene units, so they pan with the room). */
 .exit { cursor: pointer; outline: none; }
-.exit-sign { color: #3b2a1e; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
-.exit-sign rect { fill: rgba(255, 248, 236, .92); }
-.exit-sign text { fill: currentColor; font-size: 13px; font-weight: 800; }
-.exit:hover .exit-sign rect, .exit:focus-visible .exit-sign rect { fill: #fff; }
-.exit:focus-visible .exit-sign rect { stroke: #e8b931; stroke-width: 2.5; }
-body.dragging #exits { opacity: 0; pointer-events: none; }
+.exit:focus-visible rect { stroke: #e8b931; stroke-width: 3; }
+body.dragging #exits { pointer-events: none; }
 
 .flame {
   transform-box: fill-box;

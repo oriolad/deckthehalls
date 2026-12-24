@@ -801,25 +801,18 @@ ${stepsArt(STEPS_DOWN)}
 // ---------- exits ----------
 
 /**
- * Doorways drawn into the scenes (world coordinates [x0, y0, x1, y1]) that take you to `to` when tapped;
- * a door carries a sign with the room's name above it. Add a doorway here for each room off the landing.
+ * Doorways drawn into the scenes (world coordinates [x0, y0, x1, y1]) that take you to `to` when tapped.
+ * Add a doorway here for each room off the landing.
  */
 const EXITS = [
   { to: 'stairs', area: [LD, STAIRWELL.top, LD + STAIRWELL.x1, VIEW_H] },
-  { to: 'bedroom', area: [LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470], sign: true },
+  { to: 'bedroom', area: [LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470] },
 ];
 const SCENE_NAME = Object.fromEntries(SCENES.map((s) => [s.id, s.name]));
 
 function exitsMarkup() {
-  return EXITS.map(({ to, area: [x0, y0, x1, y1], sign }) => {
-    const label = SCENE_NAME[to];
-    const w = r1(38 + label.length * 7.4);
-    const signArt = sign
-      ? `<g class="exit-sign" transform="translate(${r1((x0 + x1) / 2)} ${y0 - 36})"><rect x="${-w / 2}" y="-15" width="${w}" height="30" rx="15"/>
-<path d="M${w / 2 - 16} -4l4 4l-4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="-8" text-anchor="middle" dominant-baseline="central">${label}</text></g>`
-      : '';
-    return `<g class="exit" data-room="${to}" role="button" tabindex="0" aria-label="Go to the ${label.toLowerCase()}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="transparent"/>${signArt}</g>`;
-  }).join('');
+  return EXITS.map(({ to, area: [x0, y0, x1, y1] }) =>
+    `<g class="exit" data-room="${to}" role="button" tabindex="0" aria-label="Go to the ${SCENE_NAME[to].toLowerCase()}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="transparent"/></g>`).join('');
 }
 
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
