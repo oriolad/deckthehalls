@@ -1150,6 +1150,60 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- session ----------
+
+// Reloading a tab (including the dev server's live reload) picks up where it left off: the open game,
+// tray tabs and scroll, selection, room panel and map. A fresh tab starts at the start menu.
+const SESSION_KEY = 'deck-the-halls:session';
+
+window.addEventListener('pagehide', () => {
+  const session = {
+    gameId,
+    start: !startEl.hidden,
+    tabs: ui.tabs,
+    tray: trayEl.scrollLeft,
+    selected: ui.selected,
+    roomOpen: ui.roomOpen,
+    roomTab: ui.roomTab,
+    roomMode: ui.roomMode,
+    map: !mapModal.hidden,
+  };
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // storage unavailable: the next load starts at the start menu
+  }
+});
+
+/** Reopen this tab's game as it was before the reload; false when there is nothing to resume. */
+function resumeSession() {
+  let s;
+  try {
+    s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  } catch {
+    return false;
+  }
+  const saved = s?.gameId && readGame(s.gameId);
+  if (!saved) return false;
+  enterGame(s.gameId, saved);
+  for (const [scene, tab] of Object.entries(s.tabs ?? {})) {
+    if (SCENE[scene] && CAT[tab]?.scenes.includes(scene)) ui.tabs[scene] = tab;
+  }
+  ui.roomTab = ROOM_PART[s.roomTab] ? s.roomTab : ui.roomTab;
+  ui.roomMode = s.roomMode === 'accent' ? 'accent' : 'color';
+  if (s.roomOpen) setRoomOpen(true);
+  else if (s.selected && byUid(s.selected)) select(s.selected);
+  else renderPanel();
+  trayEl.scrollLeft = s.tray ?? 0;
+  if (s.start) {
+    openStart();
+  } else {
+    closeStart(); // the start menu shows on load until a game is picked
+    if (s.map) openMap();
+  }
+  return true;
+}
+
 // ---------- boot ----------
 
 setCam(camX);
@@ -1157,4 +1211,4 @@ renderRoom();
 renderScene();
 renderPanel();
 renderNav();
-openStart();
+if (!resumeSession()) openStart();
