@@ -61,7 +61,7 @@ const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floo
 const PHOTO_HINT = 'Tap to add · drag props around the set';
 const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
 const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
-const LANDING_HINT = 'Tap to add · drag onto the hall table or the floor';
+const LANDING_HINT = 'Tap to add · drag onto a shelf, the hall table or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -103,7 +103,6 @@ const HINTS = {
   headboard: 'Tap to dress the headboard',
   'bedroom.figures': BEDROOM_HINT,
   'landing.figures': LANDING_HINT,
-  'landing.presents': LANDING_HINT,
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',

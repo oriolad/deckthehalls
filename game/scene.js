@@ -51,6 +51,9 @@ export const RUG_SPOTS = {
   bedroom: { x: BD + 200, y: 566, s: 1 },
 };
 
+// The landing's wall shelves above the stairwell (local coordinates; `y` is the top of each plank).
+const LANDING_SHELVES = [182, 258, 334].map((y) => ({ x0: 22, x1: 134, y }));
+
 /**
  * Surfaces standing items snap to, per scene: `y` is a single height (a shelf) or a band (a table top or
  * floor you can arrange things front to back on). Ranges keep wide items on the furniture and in view.
@@ -86,6 +89,7 @@ const SURFACES = {
   landing: [
     { x: [LD + 300, LD + 340], y: [392, 392] }, // hall table (beside its lamp)
     { x: [LD + 176, LD + 376], y: [496, 608] }, // floor right of the stairwell
+    ...LANDING_SHELVES.map((s) => ({ x: [LD + s.x0 + 16, LD + s.x1 - 16], y: [s.y, s.y] })), // wall shelves
   ],
   bedroom: [
     { x: [BD + 70, BD + 100], y: [416, 416] }, // left nightstand (beside its lamp)
@@ -97,7 +101,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 1], bedroom: [2, 2, 2, 0, 1, 3] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5] };
 const SURFACE_CATS = {
@@ -774,6 +778,8 @@ function landing() {
 <rect x="300" y="244" width="76" height="62" rx="2" fill="${wood}"/><rect x="306" y="250" width="64" height="50" fill="#1b3160"/>
 <path d="M306 284Q326 274 342 282T370 278V300H306Z" fill="#eef4fb"/><circle cx="356" cy="262" r="4" fill="#fdf3c8"/>
 <path d="M318 286l7 -12 7 12Z M330 288l6 -10 6 10Z" fill="#2a6a4a"/>
+${LANDING_SHELVES.map((s) => `<rect x="${s.x0}" y="${s.y}" width="${s.x1 - s.x0}" height="6" rx="1.5" fill="#9a6a40"/><rect x="${s.x0}" y="${s.y}" width="${s.x1 - s.x0}" height="1.6" fill="#c08a56"/>
+<path d="M${s.x0 + 14} ${s.y + 6}v10l10 -10Z M${s.x1 - 14} ${s.y + 6}v10l-10 -10Z" fill="#7a5130"/><rect x="${s.x0}" y="${s.y + 6}" width="${s.x1 - s.x0}" height="3" fill="#000" opacity=".12"/>`).join('')}
 <rect x="${x0 - 10}" y="${top - 10}" width="${x1 - x0 + 20}" height="${470 - top + 10}" fill="${trim}"/><rect x="${x0 - 14}" y="${top - 16}" width="${x1 - x0 + 28}" height="8" rx="1.5" fill="${trim}"/>
 <rect x="${x0 - 2}" y="${top - 2}" width="${x1 - x0 + 4}" height="${470 - top + 2}" fill="#000" opacity=".18"/>
 <rect x="${x0}" y="${top}" width="${x1 - x0}" height="${470 - top}" fill="${wood}"/>
