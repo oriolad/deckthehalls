@@ -5,8 +5,11 @@ import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, normalizeRoom, o
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
+  BOOKCASES,
   DEFAULT_SPOT,
   LAYER_ORDER,
+  PREVIEW_BOOKCASE,
+  PREVIEW_BOOKCASE_ART,
   PREVIEW_GARLAND,
   PREVIEW_STAIRS_ART,
   PREVIEW_STEPS,
@@ -34,7 +37,7 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, books: -20, shelfdecor: -18 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
@@ -62,10 +65,12 @@ const PHOTO_HINT = 'Tap to add · drag props around the set';
 const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
 const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
 const LANDING_HINT = 'Tap to add · drag onto the hall table or the floor';
+const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
   table: { world: TABLE, preview: PREVIEW_TABLE, previewArt: '' },
+  bookcase: { world: BOOKCASES, preview: PREVIEW_BOOKCASE, previewArt: PREVIEW_BOOKCASE_ART },
 };
 const HINTS = {
   toppers: 'Tap a topper to crown your tree',
@@ -104,6 +109,11 @@ const HINTS = {
   'bedroom.figures': BEDROOM_HINT,
   'landing.figures': LANDING_HINT,
   'landing.presents': LANDING_HINT,
+  books: BOOKNOOK_HINT,
+  shelfdecor: BOOKNOOK_HINT,
+  throws: 'Tap a throw to cozy up the armchair',
+  shelftrims: 'Tap to trim the bookcases',
+  'booknook.figures': BOOKNOOK_HINT,
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -140,7 +150,7 @@ const roomBtn = $('#room-btn');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', booknook: 'books' },
   selected: null,
   drag: null,
   pending: null,
@@ -360,7 +370,7 @@ function itemInner(it) {
 
 function itemTransform(it) {
   const cat = catOf(it);
-  if (CAT[cat].kind) return ''; // garlands, runners and tablecloths are drawn in world coordinates
+  if (CAT[cat].kind) return ''; // garlands, runners, tablecloths and bookcase trims are drawn in world coordinates
   const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
   return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
 }

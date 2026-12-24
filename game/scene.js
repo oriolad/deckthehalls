@@ -11,6 +11,7 @@ const P = 2000; // x offset of the photo corner scene
 const B = 2400; // x offset of the powder room scene
 const LD = 2800; // x offset of the upstairs landing scene
 const BD = 3200; // x offset of the bedroom scene
+const BK = 3600; // x offset of the book nook scene
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -23,6 +24,7 @@ export const SCENES = [
   // Upstairs: walked left and right apart from the ground floor. The landing is reached `via` the staircase.
   { id: 'landing', name: 'Landing', x: LD, floor: 1, via: 'stairs' },
   { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1 },
+  { id: 'booknook', name: 'Book Nook', x: BK, floor: 1 },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -37,6 +39,7 @@ export const WINDOWS = [
   { scene: 'dining', x0: D + 150, x1: D + 250, top: 66, bottom: 252, floor: 468, arch: true },
   { scene: 'powder', x0: B + 318, x1: B + 368, top: 80, bottom: 210, floor: 294, arch: false },
   { scene: 'bedroom', x0: BD + 152, x1: BD + 248, top: 74, bottom: 210, floor: 468, arch: false },
+  { scene: 'booknook', x0: BK + 162, x1: BK + 238, top: 86, bottom: 228, floor: 468, arch: true },
 ];
 /** Where each scene's rug lies. */
 export const RUG_SPOTS = {
@@ -49,7 +52,19 @@ export const RUG_SPOTS = {
   powder: { x: B + 210, y: 548, s: 0.95 },
   landing: { x: LD + 270, y: 560, s: 0.7 },
   bedroom: { x: BD + 200, y: 566, s: 1 },
+  booknook: { x: BK + 200, y: 570, s: 0.9 },
 };
+
+/**
+ * Book nook: two bookcases flank the window. Their artwork and the trims hung on them are drawn around
+ * (x, y), the middle of the cornices' top edge; `cases` are each bookcase's left edge from there, `shelves`
+ * the tops of its shelves, `cupboard` the top of the cupboard below them and `foot` the floor. The tray
+ * previews trims on one short bookcase. The armchair is drawn around the top centre of its seat cushion.
+ */
+export const BOOKCASES = { x: BK + 200, y: 50, cases: [-190, 68], w: 122, side: 8, shelves: [86, 156, 226, 296], cupboard: 302, foot: 420 };
+export const PREVIEW_BOOKCASE = { x: 0, y: 0, cases: [-61], w: 122, side: 8, shelves: [86, 156], cupboard: 162, foot: 204 };
+const CHAIR = { x: BK + 200, y: 424 };
+const SIDE_TABLE_Y = 444; // top of the side table beside the armchair
 
 /**
  * Surfaces standing items snap to, per scene: `y` is a single height (a shelf) or a band (a table top or
@@ -95,9 +110,16 @@ const SURFACES = {
     { x: [BD + 24, BD + 96], y: [546, 608] }, // floor in front of the left nightstand
     { x: [BD + 304, BD + 376], y: [546, 608] }, // floor in front of the right nightstand
   ],
+  booknook: [
+    // Every shelf of the left bookcase, then the right one's (narrow enough for a book row to stay inside).
+    ...BOOKCASES.cases.flatMap((cx) => BOOKCASES.shelves.map((y) => ({ x: [BOOKCASES.x + cx + 26, BOOKCASES.x + cx + 96], y: [BOOKCASES.y + y, BOOKCASES.y + y] }))),
+    { x: [BK + 306, BK + 322], y: [SIDE_TABLE_Y, SIDE_TABLE_Y] }, // side table, beside the lamp
+    { x: [BK + 24, BK + 376], y: [530, 608] }, // floor in front of the armchair
+    { x: [BK + 24, BK + 100], y: [492, 608] }, // floor in front of the left bookcase
+  ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 1], bedroom: [2, 2, 2, 0, 1, 3] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 1], bedroom: [2, 2, 2, 0, 1, 3], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5] };
 const SURFACE_CATS = {
@@ -107,6 +129,7 @@ const SURFACE_CATS = {
   powder: new Set(['vanity', 'bathextras', 'figures']),
   landing: new Set(['figures']),
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
+  booknook: new Set(['books', 'shelfdecor', 'figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
 // Bedroom peg rails: pajama hangers hook on anywhere along them.
@@ -162,7 +185,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'throws', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -229,6 +252,8 @@ const ZONES = {
   booth: { x: [P + 30, P + 370], y: [40, 590] },
   bedding: { x: [DUVET.x, DUVET.x], y: [DUVET.y, DUVET.y] },
   headboard: { x: [HEADBOARD.x, HEADBOARD.x], y: [HEADBOARD.y, HEADBOARD.y] },
+  throws: { x: [CHAIR.x, CHAIR.x], y: [CHAIR.y, CHAIR.y] },
+  shelftrims: { x: [BOOKCASES.x, BOOKCASES.x], y: [BOOKCASES.y, BOOKCASES.y] },
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
@@ -499,10 +524,18 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <circle cx="174" cy="104" r="8" fill="#fdf3c8"/>${flakes(152, 96, 70, 12)}<path d="M152 190Q178 178 200 186T248 182V210H152Z" fill="#eef4fb"/></g>
 <rect x="152" y="74" width="96" height="136" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 74V210M152 142H248" stroke="#efe3cc" stroke-width="4"/>
 <rect x="144" y="210" width="112" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${BK} 0)">
+<clipPath id="nook-win-clip"><path d="${nookArch}"/></clipPath>
+<g clip-path="url(#nook-win-clip)"><rect x="162" y="86" width="76" height="142" fill="url(#sky-g)"/>${starDots([[176, 112], [222, 104], [194, 134], [228, 152], [172, 160]])}
+<circle cx="214" cy="126" r="7" fill="#fdf3c8"/>${flakes(162, 76, 80, 10)}<path d="M162 206Q182 194 202 202T238 198V228H162Z" fill="#eef4fb"/><path d="M178 205l6 -13 6 13Z M187 207l5 -10 5 10Z" fill="#1f4f3a"/></g>
+<path d="${nookArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 86V228M162 168H238" stroke="#efe3cc" stroke-width="4"/>
+<rect x="154" y="228" width="92" height="8" rx="2" fill="#e6d7bd"/>
 </g>`;
 }
 
 const diningArch = 'M150 252 V116 A50 50 0 0 1 250 116 V252Z';
+const nookArch = 'M162 228 V124 A38 38 0 0 1 238 124 V228Z';
 
 function dining() {
   const wood = '#6b4226';
@@ -634,6 +667,79 @@ ${[170, 230].map((x) => `<path d="M${x - 28} 392Q${x - 30} 378 ${x - 24} 372Q${x
 <rect x="110" y="500" width="12" height="14" fill="${dark}"/><rect x="278" y="500" width="12" height="14" fill="${dark}"/>
 </g>
 </g>`;
+}
+
+// ---------- book nook ----------
+
+const NOOK_WOOD = { wood: '#6b4226', dark: '#4e2d17', light: '#8a5a36', hi: '#a26a42', back: '#2e1d12' };
+
+/** One bookcase of `geo` (see BOOKCASES), `x0` its left edge: open shelves above a two-door cupboard. */
+function bookcaseArt(geo, x0) {
+  const { wood, dark, light, hi, back } = NOOK_WOOD;
+  const { w, side, shelves, cupboard, foot } = geo;
+  const ix = x0 + side;
+  const iw = w - side * 2;
+  const top = 20; // inside top, under the cornice
+  const dw = (iw - 6) / 2;
+  const door = (x) => `<rect x="${x}" y="${cupboard + 3}" width="${dw}" height="${foot - cupboard - 17}" rx="1.5" fill="${wood}" stroke="${dark}" stroke-width="1.2"/>
+<rect x="${x + 6}" y="${cupboard + 9}" width="${dw - 12}" height="${foot - cupboard - 29}" rx="1.5" fill="none" stroke="${dark}" stroke-width="1" opacity=".7"/>`;
+  return `<rect x="${x0}" y="8" width="${w}" height="${foot - 8}" fill="${wood}"/>
+<rect x="${ix}" y="${top}" width="${iw}" height="${cupboard - top}" fill="${back}"/>
+<path d="${[1, 2, 3].map((k) => `M${r1(ix + (iw * k) / 4)} ${top}V${cupboard}`).join('')}" stroke="#000" stroke-opacity=".22" stroke-width="1"/>
+<rect x="${ix}" y="${top}" width="${iw}" height="7" fill="#000" opacity=".3"/><rect x="${ix}" y="${top}" width="5" height="${cupboard - top}" fill="#000" opacity=".2"/>
+${shelves.map((y) => `<rect x="${ix}" y="${y + 6}" width="${iw}" height="5" fill="#000" opacity=".3"/><rect x="${ix}" y="${y}" width="${iw}" height="6" fill="${light}"/><rect x="${ix}" y="${y}" width="${iw}" height="1.4" fill="${hi}"/>`).join('')}
+<rect x="${x0}" y="8" width="2" height="${foot - 8}" fill="${hi}" opacity=".35"/><rect x="${x0 + w - 2}" y="8" width="2" height="${foot - 8}" fill="#000" opacity=".2"/>
+<rect x="${x0 - 2}" y="9" width="${w + 4}" height="4" fill="${light}"/><rect x="${x0 - 5}" y="0" width="${w + 10}" height="9" rx="2" fill="${dark}"/><rect x="${x0 - 5}" y="0" width="${w + 10}" height="2" rx="1" fill="${hi}" opacity=".6"/>
+${door(ix + 2)}${door(ix + 4 + dw)}${[ix + dw - 4, ix + dw + 10].map((x) => `<circle cx="${x}" cy="${(cupboard + foot - 12) / 2}" r="2.4" fill="#c9a227"/>`).join('')}
+<rect x="${x0}" y="${foot - 12}" width="${w}" height="12" fill="${dark}"/><rect x="${x0}" y="${foot - 12}" width="${w}" height="1.4" fill="${hi}" opacity=".5"/>`;
+}
+
+/** All the bookcases of `geo`, drawn around the middle of their cornices' top edge. */
+const bookcasesArt = (geo) => geo.cases.map((x0) => bookcaseArt(geo, x0)).join('');
+export const PREVIEW_BOOKCASE_ART = bookcasesArt(PREVIEW_BOOKCASE);
+
+/** The velvet wingback armchair, drawn around the top centre of its seat cushion. */
+export const CHAIR_ART = (() => {
+  const vel = '#9b2335';
+  const mid = '#86202f';
+  const dark = '#5e1420';
+  const light = '#b13a4b';
+  const both = (half) => `${half}<g transform="scale(-1 1)">${half}</g>`;
+  const leg = '<path d="M-75 62H-63L-65 72Q-67 80 -66 88H-72Q-71 80 -73 72Z" fill="#4e2d17"/><rect x="-73" y="87" width="8" height="3" rx="1" fill="#c9a227"/>';
+  const wing = `<path d="M-56 -84Q-80 -82 -78 -56Q-76 -40 -70 -34H-56Z" fill="${vel}" stroke="${dark}" stroke-width=".8"/><path d="M-60 -79Q-72 -74 -72 -56Q-72 -46 -67 -40" stroke="${light}" stroke-width="1.4" fill="none" opacity=".5"/>`;
+  const arm = `<path d="M-84 -24Q-84 -40 -68 -40Q-52 -40 -52 -24V30H-84Z" fill="${vel}" stroke="${dark}" stroke-width=".8"/>
+<ellipse cx="-68" cy="-24" rx="13" ry="14" fill="${mid}" stroke="${dark}" stroke-width=".8"/><path d="M-74 -24a6 6 0 1 1 6 6a3.4 3.4 0 1 1 -3.4 -3.4" stroke="${dark}" stroke-width="1.2" fill="none" opacity=".7"/>
+<path d="M-79 -6V26M-57 -6V26" stroke="${dark}" stroke-width=".8" opacity=".35"/>`;
+  // Diamond tufting: buttons on staggered rows, each stitched to its diagonal neighbours.
+  const rows = [-92, -74, -56, -38, -20].map((y, i) => (i % 2 ? [-30, -10, 10, 30] : [-20, 0, 20]).map((x) => [x, y]));
+  const stitches = rows.slice(1).flatMap((row, i) => row.flatMap(([x, y]) => rows[i].filter(([px]) => Math.abs(px - x) === 10).map(([px, py]) => `M${x} ${y}L${px} ${py}`)));
+  const buttons = rows.flat().map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${dark}"/><circle cx="${x - 0.5}" cy="${y - 0.5}" r=".6" fill="${light}"/>`);
+  const nails = Array.from({ length: 25 }, (_, i) => `<circle cx="${r1(-80 + (160 * i) / 24)}" cy="55" r="1.3" fill="#d8b74a"/>`).join('');
+  return `<ellipse cy="92" rx="84" ry="6" fill="#000" opacity=".3"/>${both(leg)}
+<path d="M-56 0V-82Q-58 -112 -32 -116Q0 -124 32 -116Q58 -112 56 -82V0Z" fill="${vel}" stroke="${dark}" stroke-width=".8"/>
+<path d="M-44 -2V-82Q-44 -102 -24 -105Q0 -110 24 -105Q44 -102 44 -82V-2Z" fill="${mid}"/><path d="M-36 -100Q0 -112 36 -100" stroke="${light}" stroke-width="2" fill="none" opacity=".45"/>
+<path d="${stitches.join('')}" stroke="${dark}" stroke-width=".8" opacity=".45"/>${buttons.join('')}
+${both(wing)}
+<path d="M-54 -6Q0 -12 54 -6L56 10Q0 16 -56 10Z" fill="${light}"/>
+<path d="M-56 10Q0 16 56 10V28Q0 34 -56 28Z" fill="${vel}" stroke="${dark}" stroke-width=".8"/><path d="M-54 11.5Q0 17.5 54 11.5" stroke="${light}" stroke-width="1.2" fill="none" opacity=".6"/>
+${both(arm)}
+<path d="M-84 28H84V62Q0 66 -84 62Z" fill="${mid}" stroke="${dark}" stroke-width=".8"/><path d="M-84 30.5H84" stroke="${light}" stroke-width="1.2" opacity=".5"/>${nails}`;
+})();
+
+function bookNook() {
+  const { wood, dark, light, hi } = NOOK_WOOD;
+  const t = SIDE_TABLE_Y;
+  const lamp = `<circle cx="348" cy="392" r="46" fill="#ffd98a" class="halo"/>
+<ellipse cx="348" cy="${t}" rx="10" ry="3" fill="#a8841c"/><path d="M341 ${t - 1}Q338 ${t - 12} 344 ${t - 20}Q348 ${t - 24} 352 ${t - 20}Q358 ${t - 12} 355 ${t - 1}Z" fill="#c9a227"/>
+<rect x="346.6" y="404" width="2.8" height="${t - 428}" fill="#c9a227"/><path d="M336 404Q348 412 360 404Z" fill="#fff6d0" opacity=".7"/>
+<path d="M336 372H360L368 404H328Z" fill="#f4e9cf" stroke="#d8c8a4" stroke-width="1"/><path d="M342 372L338 404M348 372V404M354 372L358 404" stroke="#e2d4b4" stroke-width=".8"/>
+<path d="M328 404H368" stroke="#e8b931" stroke-width="2"/><path d="M336 372H360" stroke="#e8b931" stroke-width="1.4"/>`;
+  const table = `<ellipse cx="330" cy="522" rx="34" ry="4" fill="#000" opacity=".28"/><path d="M308 521Q330 506 352 521Z" fill="${dark}"/>
+<path d="M325 ${t + 6}H335L333.5 512H326.5Z" fill="${wood}"/><ellipse cx="330" cy="484" rx="6.5" ry="3" fill="${light}"/>
+<path d="M300 ${t + 6}H360L356 ${t + 11}H304Z" fill="${dark}"/><rect x="294" y="${t}" width="72" height="6" rx="3" fill="${wood}"/><rect x="297" y="${t}" width="66" height="1.4" fill="${hi}"/>`;
+  return `<ellipse cx="${BK + 200}" cy="330" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${BK} 0)"><g id="art-booknook-cases"><g transform="translate(${BOOKCASES.x - BK} ${BOOKCASES.y})">${bookcasesArt(BOOKCASES)}</g></g>
+<g id="art-booknook-front">${table}${lamp}<g transform="translate(${CHAIR.x - BK} ${CHAIR.y})">${CHAIR_ART}</g></g></g>`;
 }
 
 function kitchen() {
@@ -843,6 +949,6 @@ ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${bookNook()}<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }
