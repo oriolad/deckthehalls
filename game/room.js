@@ -531,7 +531,7 @@ export const ROOM_PARTS = [
   {
     id: 'floor', name: 'Floor', perScene: true, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
-    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' } },
+    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, attic: { style: 'rustic', color: '#8a6a4a' } },
   },
   {
     id: 'rug', name: 'Rug', perScene: true, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,

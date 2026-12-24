@@ -12,6 +12,7 @@ const B = 2400; // x offset of the powder room scene
 const LD = 2800; // x offset of the upstairs landing scene
 const BD = 3200; // x offset of the bedroom scene
 const CL = 3600; // x offset of the bedroom closet scene
+const AT = 4000; // x offset of the attic scene
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -25,6 +26,8 @@ export const SCENES = [
   { id: 'landing', name: 'Landing', x: LD, floor: 1, via: 'stairs' },
   { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1 },
   { id: 'closet', name: 'Closet', x: CL, floor: 1 },
+  // Up through the landing's ceiling hatch.
+  { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing' },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -52,10 +55,19 @@ export const RUG_SPOTS = {
   landing: { x: LD + 270, y: 560, s: 0.7 },
   bedroom: { x: BD + 200, y: 566, s: 1 },
   closet: { x: CL + 200, y: 572, s: 0.9 },
+  attic: { x: AT + 200, y: 584, s: 0.85 },
 };
 
 /** Where each scene's wall art hangs (its centre); the room styling picks the painting or photo wall. */
 export const ART_SPOTS = { landing: { x: LD + 338, y: 258 } };
+
+// Attic fixtures (local coordinates): the steamer trunk (`top` is its lid), the stacked boxes (bottom first)
+// and the hatch in the floor down to the landing.
+const ATTIC = {
+  trunk: { x0: 34, x1: 150, top: 404 },
+  boxes: [{ x0: 262, x1: 378, top: 398 }, { x0: 280, x1: 360, top: 334 }],
+  hatch: { x0: 160, x1: 240, top: 500, bottom: 548 },
+};
 
 // The landing's wall shelves above the stairwell (local coordinates; `y` is the top of each plank).
 const LANDING_SHELVES = [182, 258, 334].map((y) => ({ x0: 22, x1: 134, y }));
@@ -114,9 +126,16 @@ const SURFACES = {
     { x: [CL + 24, CL + 122], y: [490, 608] }, // floor left of the dress form
     { x: [CL + 278, CL + 376], y: [490, 608] }, // floor right of the dress form
   ],
+  attic: [
+    { x: [AT + 56, AT + 128], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
+    { x: [AT + 300, AT + 340], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
+    { x: [AT + 24, AT + 376], y: [564, 608] }, // floor in front of the hatch
+    { x: [AT + 24, AT + 142], y: [496, 608] }, // floor left of the hatch
+    { x: [AT + 258, AT + 376], y: [496, 608] }, // floor right of the hatch
+  ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5] };
 const SURFACE_CATS = {
@@ -127,6 +146,7 @@ const SURFACE_CATS = {
   landing: new Set(['figures']),
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
   closet: new Set(['accessories', 'closetdecor', 'figures']),
+  attic: new Set(['figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
 // Bedroom peg rails: pajama hangers hook on anywhere along them.
@@ -290,6 +310,7 @@ const FLOOR = {
   stairs: { x: [S + 24, S + 376], y: [496, 608] },
   photo: { x: [P + 56, P + 344], y: [492, 608] },
   landing: { x: [LD + 176, LD + 376], y: [496, 608] },
+  attic: { x: [AT + 24, AT + 376], y: [564, 608] },
 };
 const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
 const SHELF_DROP_Y = 400; // mantel pieces dragged below this leave the shelf for the floor
@@ -893,6 +914,42 @@ ${stepsArt(STEPS_DOWN)}
 </g>`;
 }
 
+function attic() {
+  const wood = '#7a5136';
+  const dark = '#4e2d17';
+  const { trunk: t, boxes, hatch: h } = ATTIC;
+  // Roof slopes from the top corners down to the knee walls at y 250.
+  const slope = (side) => {
+    const x = (v) => (side < 0 ? v : 400 - v);
+    const planks = [1, 2, 3, 4].map((k) => `M${x(140 - k * 28)} 0L${x(0)} ${250 - k * 50}`).join('');
+    return `<path d="M${x(0)} 0H${x(140)}L${x(0)} 250Z" fill="${wood}"/><path d="${planks}" stroke="${dark}" stroke-width="1.4" opacity=".6"/>
+<path d="M${x(140)} 0L${x(0)} 250" stroke="${dark}" stroke-width="9"/><path d="M${x(140)} 0L${x(0)} 250" stroke="#a26a42" stroke-width="2" transform="translate(${side * -2} 0)"/>`;
+  };
+  const box = ({ x0, x1, top }, bottom, label) => `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bottom - top}" fill="#c8915a" stroke="#9c6b3e" stroke-width="1"/>
+<rect x="${x0}" y="${top}" width="${x1 - x0}" height="5" fill="#000" opacity=".1"/><rect x="${(x0 + x1) / 2 - 7}" y="${top}" width="14" height="${r1((bottom - top) * 0.45)}" fill="#e8d2a8" opacity=".85"/>
+<rect x="${(x0 + x1) / 2 - 26}" y="${r1(top + (bottom - top) * 0.52)}" width="52" height="18" rx="2" fill="#fff6e4"/><text x="${(x0 + x1) / 2}" y="${r1(top + (bottom - top) * 0.52 + 13)}" text-anchor="middle" font-size="11" font-weight="800" fill="#8f1d2c">${label}</text>`;
+  return `<ellipse cx="${AT + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
+<g transform="translate(${AT} 0)" id="art-attic">
+<clipPath id="attic-win-clip"><circle cx="200" cy="158" r="36"/></clipPath>
+<g clip-path="url(#attic-win-clip)"><rect x="164" y="122" width="72" height="72" fill="url(#sky-g)"/>${starDots([[180, 140], [214, 134], [196, 152], [222, 160]])}<circle cx="184" cy="146" r="6" fill="#fdf3c8"/>
+${flakes(164, 72, 118, 8)}<path d="M164 180Q186 170 204 176T236 172V194H164Z" fill="#eef4fb"/></g>
+<circle cx="200" cy="158" r="38" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 120V196M162 158H238" stroke="#efe3cc" stroke-width="4"/>
+${slope(-1)}${slope(1)}
+<rect x="96" y="60" width="208" height="14" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="96" y="60" width="208" height="2.4" fill="#a26a42"/>
+<path d="M272 74V128" stroke="#2b2522" stroke-width="1.4"/><rect x="268" y="126" width="8" height="7" rx="1" fill="#8a8f96"/>
+<circle cx="272" cy="142" r="26" fill="#ffd98a" class="halo"/><circle cx="272" cy="141" r="8" fill="#fff3b0" stroke="#e6d28a" stroke-width="1"/>
+<ellipse cx="${(t.x0 + t.x1) / 2}" cy="472" rx="64" ry="4" fill="#000" opacity=".25"/>
+<rect x="${t.x0}" y="${t.top + 8}" width="${t.x1 - t.x0}" height="${470 - t.top - 8}" fill="#6b4226" stroke="${dark}" stroke-width="1.4"/>
+<path d="M${t.x0} ${t.top + 10}V${t.top}Q${(t.x0 + t.x1) / 2} ${t.top - 14} ${t.x1} ${t.top}V${t.top + 10}Z" fill="#7a4a2c" stroke="${dark}" stroke-width="1.4"/>
+<path d="M${t.x0 + 16} ${t.top - 6}V470M${t.x1 - 16} ${t.top - 6}V470M${t.x0} ${t.top + 10}H${t.x1}" stroke="#c9a227" stroke-width="3.4"/>
+<rect x="${(t.x0 + t.x1) / 2 - 7}" y="${t.top + 6}" width="14" height="14" rx="2" fill="#c9a227"/><circle cx="${(t.x0 + t.x1) / 2}" cy="${t.top + 14}" r="2" fill="${dark}"/>
+${box(boxes[0], 470, 'LIGHTS')}${box(boxes[1], boxes[0].top, 'XMAS')}
+<path d="M${h.x0} ${h.top}H${h.x1}L${h.x1 + 6} ${h.bottom}H${h.x0 - 6}Z" fill="#2a1d15" stroke="${wood}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M180 ${h.bottom}L182 ${h.top - 24}M220 ${h.bottom}L218 ${h.top - 24}" stroke="#a0703f" stroke-width="5" stroke-linecap="round"/>
+<path d="M181 ${h.top - 12}H219M181.5 ${h.top + 4}H218.5M180.6 ${h.top + 20}H219.4M180.3 ${h.top + 36}H219.7" stroke="#8a5a36" stroke-width="3.4"/>
+</g>`;
+}
+
 // ---------- exits ----------
 
 /**
@@ -900,14 +957,18 @@ ${stepsArt(STEPS_DOWN)}
  * Add a doorway here for each room off the landing.
  */
 const EXITS = [
-  { to: 'stairs', area: [LD, STAIRWELL.top, LD + STAIRWELL.x1, VIEW_H] },
-  { to: 'bedroom', area: [LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470] },
+  { to: 'stairs', areas: [[LD, STAIRWELL.top, LD + STAIRWELL.x1, VIEW_H]] },
+  { to: 'bedroom', areas: [[LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470]] },
+  { to: 'attic', areas: [[LD + HATCH.x0 - 10, 0, LD + HATCH.x1 + 10, CEILING_H + 4], [LD + HATCH.cord - 10, CEILING_H, LD + HATCH.cord + 10, HATCH.pull + 22]] },
+  { to: 'landing', areas: [[AT + ATTIC.hatch.x0 - 10, ATTIC.hatch.top - 30, AT + ATTIC.hatch.x1 + 10, ATTIC.hatch.bottom + 4]] },
 ];
 const SCENE_NAME = Object.fromEntries(SCENES.map((s) => [s.id, s.name]));
 
 function exitsMarkup() {
-  return EXITS.map(({ to, area: [x0, y0, x1, y1] }) =>
-    `<g class="exit" data-room="${to}" role="button" tabindex="0" aria-label="Go to the ${SCENE_NAME[to].toLowerCase()}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="transparent"/></g>`).join('');
+  return EXITS.map(({ to, areas }) =>
+    `<g class="exit" data-room="${to}" role="button" tabindex="0" aria-label="Go to the ${SCENE_NAME[to].toLowerCase()}">${areas
+      .map(([x0, y0, x1, y1]) => `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="transparent"/>`)
+      .join('')}</g>`).join('');
 }
 
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
@@ -931,6 +992,6 @@ ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
+<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}${attic()}<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
 }

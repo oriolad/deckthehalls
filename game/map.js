@@ -20,8 +20,8 @@ const CAP = '#f3ead8';
 
 // Rooms wrap around the house in the order the camera pans through them; the front yard fills the last cell.
 // Upstairs rooms float one storey up over the back of the house, clear of the ground floor's walls; the
-// bedroom's closet juts out past the house's right side.
-const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], landing: [0, 0], bedroom: [1, 0], closet: [2, 0] };
+// bedroom's closet juts out past the house's right side. The attic floats another storey up, over the landing.
+const CELLS = { tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], landing: [0, 0], bedroom: [1, 0], closet: [2, 0], attic: [0, 0] };
 const COLS = Math.max(...Object.values(CELLS).map(([col]) => col)) + 1;
 const YARD = [1, 3];
 const STOREY = 760; // height of a floor above the one below, in the exploded view
@@ -111,6 +111,7 @@ ${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
   // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
   landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
+  attic: (s) => upright(20, cutout(s, 'gable', [0, 60, 400, 472], ['art-attic', 'l-accents'])),
   closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
@@ -134,6 +135,7 @@ function restingPlace(scene, x, y) {
       if (y === 328) return [60, 164]; // toilet tank
       return y === 340 ? [38, 140] : [10, z];
     case 'closet': return y === 350 ? [15, 120] : [10, z]; // dresser top, or a wardrobe shelf
+    case 'attic': return [20, z]; // trunk lid or the top box
     default: return [60, z];
   }
 }
