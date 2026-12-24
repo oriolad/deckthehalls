@@ -391,7 +391,7 @@ ${[x0 - 6, mid, x1 + 6].map((x) => `<g transform="translate(${r1(x)} 4) scale(.5
       ),
   },
   {
-    id: 'icicles', name: 'Icicle Lights', color: '#8fd6f5',
+    id: 'shelficicles', name: 'Icicle Lights', color: '#8fd6f5',
     draw: (c, a, geo) =>
       onCases(geo, ({ x0, x1, ix0, ix1 }) =>
         [[x0 - 4, x1 + 4, 12], ...openShelves(geo).map((y) => [ix0, ix1, y + 6])]

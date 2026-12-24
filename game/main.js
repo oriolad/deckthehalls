@@ -1,7 +1,7 @@
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
-import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
@@ -29,6 +29,7 @@ import {
 
 const PER_BOX = 3;
 const PAN_MS = 750;
+const DOOR_SLIDE = 80; // how far the view drifts while fading through the front door
 const SWIPE_PX = 60;
 const TAPPABLE = 'button, [data-room]'; // buttons and the rooms drawn on the house map
 const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
@@ -37,12 +38,14 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, books: -20, shelfdecor: -18 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
-const LAYOUT = 4;
+// Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
+const LAYOUT = 5;
 const OLD_BEDROOM_X = 2800;
+const OLD_PORCH_X = 4400;
 const MOVES = [
   {
     layout: 2, scene: 'dining', dy: 60, cats: new Set(['settings', 'centerpieces', 'feast', 'figures']),
@@ -64,8 +67,10 @@ const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floo
 const PHOTO_HINT = 'Tap to add · drag props around the set';
 const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
 const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
-const LANDING_HINT = 'Tap to add · drag onto the hall table or the floor';
+const LANDING_HINT = 'Tap to add · drag onto a shelf, the hall table or the floor';
+const CLOSET_HINT = 'Tap to add · drag onto a shelf, the dresser or the floor';
 const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the floor';
+const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -108,12 +113,24 @@ const HINTS = {
   headboard: 'Tap to dress the headboard',
   'bedroom.figures': BEDROOM_HINT,
   'landing.figures': LANDING_HINT,
-  'landing.presents': LANDING_HINT,
   books: BOOKNOOK_HINT,
   shelfdecor: BOOKNOOK_HINT,
   throws: 'Tap a throw to cozy up the armchair',
   shelftrims: 'Tap to trim the bookcases',
   'booknook.figures': BOOKNOOK_HINT,
+  outfits: 'Tap an outfit to try it on the dress form',
+  wraps: 'Tap to drape it over the outfit',
+  hats: 'Tap to top off the dress form',
+  wardrobe: 'Tap to add · drag along the rod to hang it',
+  accessories: CLOSET_HINT,
+  closetdecor: CLOSET_HINT,
+  'closet.figures': CLOSET_HINT,
+  'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
+  roofline: 'Tap to string lights along the roof',
+  doordecor: 'Tap to dress the front door',
+  doormats: 'Tap a mat to roll it out on the doorstep',
+  bushes: PORCH_HINT,
+  yard: PORCH_HINT,
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -143,14 +160,14 @@ const revealEl = $('#reveal');
 const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
 const floorBtn = $('#nav-floor');
-const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), chandeliers: $('#room-chandeliers') };
+const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
 const roomUI = $('#roomui');
 const roomBtn = $('#room-btn');
 
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', booknook: 'books' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', porch: 'doordecor' },
   selected: null,
   drag: null,
   pending: null,
@@ -177,6 +194,7 @@ function load(saved) {
     items: saved.items
       .filter((it) => ITEMS[it.type])
       .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + SCENE.bedroom.x - OLD_BEDROOM_X } : it))
+      .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + SCENE.porch.x - OLD_PORCH_X } : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
@@ -286,8 +304,10 @@ function panTo(sceneId) {
   const to = SCENE[sceneId].x;
   // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
   const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
+  // Going in or out the front door steps through it: the room fades out sliding on, the other fades in.
+  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(from)].outdoor;
   // Trips across the house (from the map) take a little longer than a step next door.
-  const dur = reducedMotion.matches ? 0 : climb ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
+  const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
   const t0 = performance.now();
   ui.panning = true;
   const step = (now) => {
@@ -296,8 +316,15 @@ function panTo(sceneId) {
       const p = ease(t) * 2;
       if (p < 1) setCam(from, -climb * VIEW_H * p);
       else setCam(to, climb * VIEW_H * (2 - p));
+    } else if (door) {
+      const p = ease(t) * 2;
+      const slide = Math.sign(to - from) * DOOR_SLIDE;
+      svg.style.opacity = Math.abs(1 - p);
+      if (p < 1) setCam(from + slide * p);
+      else setCam(to - slide * (2 - p));
     } else setCam(from + (to - from) * ease(t));
     if (t < 1) return requestAnimationFrame(step);
+    svg.style.opacity = '';
     ui.panning = false;
     if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
       toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
@@ -502,8 +529,10 @@ function renderRoom() {
   roomEls.wall.innerHTML = wallMarkup(state.room.wall);
   roomEls.floor.innerHTML = floorMarkup(state.room.floor);
   roomEls.rugs.innerHTML = rugsMarkup(state.room.rug);
+  roomEls.art.innerHTML = artMarkup(state.room.art);
   roomEls.windows.innerHTML = windowsMarkup(state.room.curtains, state.room.windowDecor);
   roomEls.chandeliers.innerHTML = chandeliersMarkup(state.room.chandelier);
+  roomEls.porch.innerHTML = porchMarkup(state.room.door, state.room.siding);
 }
 
 const roomPartsHere = () => ROOM_PARTS.filter((p) => !p.scenes || p.scenes.includes(state.scene));
@@ -511,7 +540,7 @@ const roomValue = (part) => (part.perScene ? state.room[part.id][state.scene] : 
 
 function renderRoomPanel() {
   const parts = roomPartsHere();
-  if (!parts.some((p) => p.id === ui.roomTab)) ui.roomTab = 'wall';
+  if (!parts.some((p) => p.id === ui.roomTab)) ui.roomTab = parts[0].id;
   const part = ROOM_PART[ui.roomTab];
   const v = roomValue(part);
   const opt = optionOf(part, v);
@@ -1161,6 +1190,60 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- session ----------
+
+// Reloading a tab (including the dev server's live reload) picks up where it left off: the open game,
+// tray tabs and scroll, selection, room panel and map. A fresh tab starts at the start menu.
+const SESSION_KEY = 'deck-the-halls:session';
+
+window.addEventListener('pagehide', () => {
+  const session = {
+    gameId,
+    start: !startEl.hidden,
+    tabs: ui.tabs,
+    tray: trayEl.scrollLeft,
+    selected: ui.selected,
+    roomOpen: ui.roomOpen,
+    roomTab: ui.roomTab,
+    roomMode: ui.roomMode,
+    map: !mapModal.hidden,
+  };
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // storage unavailable: the next load starts at the start menu
+  }
+});
+
+/** Reopen this tab's game as it was before the reload; false when there is nothing to resume. */
+function resumeSession() {
+  let s;
+  try {
+    s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  } catch {
+    return false;
+  }
+  const saved = s?.gameId && readGame(s.gameId);
+  if (!saved) return false;
+  enterGame(s.gameId, saved);
+  for (const [scene, tab] of Object.entries(s.tabs ?? {})) {
+    if (SCENE[scene] && CAT[tab]?.scenes.includes(scene)) ui.tabs[scene] = tab;
+  }
+  ui.roomTab = ROOM_PART[s.roomTab] ? s.roomTab : ui.roomTab;
+  ui.roomMode = s.roomMode === 'accent' ? 'accent' : 'color';
+  if (s.roomOpen) setRoomOpen(true);
+  else if (s.selected && byUid(s.selected)) select(s.selected);
+  else renderPanel();
+  trayEl.scrollLeft = s.tray ?? 0;
+  if (s.start) {
+    openStart();
+  } else {
+    closeStart(); // the start menu shows on load until a game is picked
+    if (s.map) openMap();
+  }
+  return true;
+}
+
 // ---------- boot ----------
 
 setCam(camX);
@@ -1168,4 +1251,4 @@ renderRoom();
 renderScene();
 renderPanel();
 renderNav();
-openStart();
+if (!resumeSession()) openStart();

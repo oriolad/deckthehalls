@@ -111,14 +111,10 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav-floor b { font-size: 13px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 
-/* Doorways in the scenes that lead to other rooms, and their signs (drawn in scene units, so they pan with the room). */
+/* Doorways in the scenes that lead to other rooms (drawn in scene units, so they pan with the room). */
 .exit { cursor: pointer; outline: none; }
-.exit-sign { color: #3b2a1e; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
-.exit-sign rect { fill: rgba(255, 248, 236, .92); }
-.exit-sign text { fill: currentColor; font-size: 13px; font-weight: 800; }
-.exit:hover .exit-sign rect, .exit:focus-visible .exit-sign rect { fill: #fff; }
-.exit:focus-visible .exit-sign rect { stroke: #e8b931; stroke-width: 2.5; }
-body.dragging #exits { opacity: 0; pointer-events: none; }
+.exit:focus-visible rect { stroke: #e8b931; stroke-width: 3; }
+body.dragging #exits { pointer-events: none; }
 
 .flame {
   transform-box: fill-box;
@@ -130,6 +126,13 @@ body.dragging #exits { opacity: 0; pointer-events: none; }
   50% { transform: scale(.93, 1.08) skewX(3deg); }
   100% { transform: scale(1.05, .93) skewX(-3deg); }
 }
+/* The landing's attic pull-cord sways gently from where it leaves the hatch. */
+.pullcord {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sway 3.2s ease-in-out infinite alternate;
+}
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 
