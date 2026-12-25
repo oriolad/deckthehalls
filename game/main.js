@@ -1,3 +1,4 @@
+import { CAT_NAME, createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
@@ -28,6 +29,8 @@ const PAN_MS = 750;
 const SWIPE_PX = 60;
 const TAPPABLE = 'button, [data-room]'; // buttons and the rooms drawn on the house map
 const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
+const PET_STROKE = 24; // px a finger strokes the cat for each heart
+const FULL_MS = 2 * 60 * 1000; // after dinner the cat won't eat again for a while
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).filter((id) => ITEMS[id].cat === c.id)]));
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
@@ -119,6 +122,8 @@ const nextBtn = $('#nav-next');
 const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), chandeliers: $('#room-chandeliers') };
 const roomUI = $('#roomui');
 const roomBtn = $('#room-btn');
+const heartsEl = $('#hearts');
+const catBar = $('#cat-bar');
 
 const state = load();
 const ui = {
@@ -132,12 +137,13 @@ const ui = {
   roomOpen: false,
   roomTab: 'wall',
   roomMode: 'color', // which of the style's two colors the swatches edit
+  petting: null, // a finger stroking the cat
 };
 
 // ---------- persistence ----------
 
 function load() {
-  const fresh = { unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT };
+  const fresh = { unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT, cat: { hearts: 0, fedAt: 0 } };
   let saved;
   try {
     saved = JSON.parse(localStorage.getItem(STORE_KEY));
@@ -161,6 +167,7 @@ function load() {
     scene: SCENE[saved.scene] ? saved.scene : 'tree',
     room: normalizeRoom(saved.room),
     layout: LAYOUT,
+    cat: { hearts: saved.cat?.hearts ?? 0, fedAt: saved.cat?.fedAt ?? 0 },
   };
 }
 
@@ -252,6 +259,8 @@ function panTo(sceneId) {
   renderPanel();
   renderSelection();
   renderNav();
+  renderCatBar();
+  kitty.follow(sceneId);
   const from = camX;
   const to = SCENE[sceneId].x;
   // Trips across the house (from the map) take a little longer than a step next door.
@@ -644,6 +653,12 @@ for (const el of [trayEl, $('#sw-color'), $('#sw-accent'), $('#room-tray'), $('#
 
 svg.addEventListener('pointerdown', (e) => {
   if (ui.drag || ui.panning || !isPrimary(e)) return;
+  if (e.target.closest('.cat')) {
+    if (ui.selected) select(null);
+    ui.petting = { pid: e.pointerId, x: e.clientX, y: e.clientY };
+    petCat();
+    return;
+  }
   const el = e.target.closest('.item');
   if (!el) {
     ui.swipe = { pid: e.pointerId, x: e.clientX, y: e.clientY };
@@ -667,6 +682,12 @@ trayEl.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
+  const pet = ui.petting;
+  if (pet?.pid === e.pointerId && Math.hypot(e.clientX - pet.x, e.clientY - pet.y) >= PET_STROKE) {
+    pet.x = e.clientX;
+    pet.y = e.clientY;
+    if (document.elementFromPoint(e.clientX, e.clientY)?.closest('.cat')) petCat();
+  }
   const pend = ui.pending;
   if (pend && pend.pid === e.pointerId) {
     const dx = e.clientX - pend.x;
@@ -692,12 +713,15 @@ window.addEventListener('pointermove', (e) => {
 
 function endPointer(e) {
   if (ui.pending?.pid === e.pointerId) ui.pending = null;
+  if (ui.petting?.pid === e.pointerId) ui.petting = null;
   const sw = ui.swipe;
   if (sw?.pid === e.pointerId) {
     ui.swipe = null;
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (e.type === 'pointerup' && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) panBy(dx < 0 ? 1 : -1);
+    // A tap on the room calls the cat over.
+    else if (e.type === 'pointerup' && Math.hypot(dx, dy) < TAP_SLOP) kitty.comeTo(toSvgPoint(e).x);
   }
   const d = ui.drag;
   if (!d || d.pid !== e.pointerId) return;
@@ -713,6 +737,53 @@ function endPointer(e) {
 }
 window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
+
+// ---------- the cat ----------
+
+const kitty = createCat($('#l-cat'), {
+  scene: state.scene,
+  onHeart() {
+    state.cat.hearts++;
+    renderHearts(true);
+    save();
+  },
+  onAte(kind) {
+    if (kind === 'food') {
+      state.cat.fedAt = Date.now();
+      toast(`${CAT_NAME} cleaned the bowl. Yum!`);
+    }
+  },
+});
+
+function renderHearts(bump) {
+  heartsEl.textContent = `♥ ${state.cat.hearts}`;
+  heartsEl.setAttribute('aria-label', `${state.cat.hearts} heart${state.cat.hearts === 1 ? '' : 's'} from ${CAT_NAME}`);
+  if (!bump) return;
+  heartsEl.classList.remove('bump');
+  void heartsEl.offsetWidth; // restart the bump animation
+  heartsEl.classList.add('bump');
+}
+
+// Treats and food are kept in the kitchen.
+function renderCatBar() {
+  catBar.hidden = state.scene !== 'kitchen';
+}
+
+function petCat() {
+  kitty.pet();
+  if (state.tips.cat) return;
+  state.tips.cat = true;
+  save();
+  toast(`${CAT_NAME} loves pets! ${state.scene === 'kitchen' ? 'Try a treat or some food too' : 'Treats and food are in the kitchen'}`);
+}
+
+$('#cat-treat').addEventListener('tap', () => {
+  if (!kitty.giveTreat()) toast(`${CAT_NAME} is still munching…`);
+});
+$('#cat-food').addEventListener('tap', () => {
+  if (Date.now() - state.cat.fedAt < FULL_MS) toast(`${CAT_NAME} is full! Maybe just a treat?`);
+  else if (!kitty.serveFood()) toast(`${CAT_NAME} is still munching…`);
+});
 
 // ---------- unboxing ----------
 
@@ -851,6 +922,7 @@ function snapshotSVG() {
   clone.setAttribute('width', VIEW_W * PHOTO_SCALE);
   clone.setAttribute('height', VIEW_H * PHOTO_SCALE);
   clone.querySelector('#l-sel').replaceChildren();
+  for (const el of clone.querySelectorAll('.heart-fx')) el.remove();
   for (const el of clone.querySelectorAll('.new')) el.classList.remove('new');
   const style = document.createElementNS(SVG_NS, 'style');
   style.textContent = PHOTO_CSS;
@@ -951,4 +1023,6 @@ renderRoom();
 renderScene();
 renderPanel();
 renderNav();
+renderHearts(false);
+renderCatBar();
 if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);

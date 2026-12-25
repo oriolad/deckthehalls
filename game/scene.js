@@ -133,6 +133,8 @@ const ROLL = { x: P + 200, y: 72 };
 // Bedroom: the duvet's turned-down sheet (centre) and the top of the headboard's arch.
 const DUVET = { x: BD + 200, y: 400 };
 const HEADBOARD = { x: BD + 200, y: 265 };
+/** The bed sheet's color: the scene's turned-down sheet and every duvet's folded-back edge share it. */
+export const SHEET = '#fbfaf6';
 
 // Powder room fixtures that decorations dress. The art is drawn around each fixture's centre, so tray
 // previews can show it behind the decoration.
@@ -750,5 +752,5 @@ ${ITEM_DEFS}
 </defs>
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g>
 <g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}${bedroom()}<g id="room-chandeliers"></g>
-${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>`).join('')}<g id="l-sel"></g>`;
+${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>`;
 }
