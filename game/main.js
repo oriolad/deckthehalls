@@ -48,14 +48,26 @@ const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pant
 // Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
 // Layout 6 put the kids' room, wrapping room and study upstairs where the front door and attic were: those two
 // scenes' items move along with them.
-const LAYOUT = 6;
+// Layout 7 widened the attic to three sections, the old attic becoming the middle one: its items move over with it.
+// Layout 8 did the same to the mantel: its items move into the middle section, and every room after it moves along by
+// the two sections added.
+// Each step moves items from one layout's coordinates to the next one's, so the positions here are where things were then.
+const LAYOUT = 8;
 const OLD_BEDROOM_X = 2800;
+const LAYOUT4_BEDROOM_X = 3200;
 const OLD_PORCH_X = 4400;
 const LAYOUT5_X = { porch: 4800, attic: 5600 };
+const LAYOUT6_X = { porch: 6000, attic: 6800 };
+const LAYOUT7_STAIRS_X = 800;
 /** An item saved in layout 5 past the book nook, moved along with the front door or attic scene it was placed in. */
 function fromLayout5(it) {
   const id = it.x >= LAYOUT5_X.attic ? 'attic' : it.x >= LAYOUT5_X.porch ? 'porch' : null;
-  return id ? { ...it, x: it.x + SCENE[id].x - LAYOUT5_X[id] } : it;
+  return id ? { ...it, x: it.x + LAYOUT6_X[id] - LAYOUT5_X[id] } : it;
+}
+/** An item saved in layout 7, moved along with the mantel's widening. */
+function fromLayout7(it) {
+  if (it.x < SCENE.mantel.x) return it;
+  return { ...it, x: it.x + (it.x >= LAYOUT7_STAIRS_X ? 2 * VIEW_W : VIEW_W) };
 }
 const MOVES = [
   {
@@ -82,7 +94,7 @@ const LANDING_HINT = 'Tap to add · drag onto a shelf, the hall table or the flo
 const CLOSET_HINT = 'Tap to add · drag onto a shelf, the dresser or the floor';
 const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the floor';
 const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
-const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
+const ATTIC_HINT = 'Tap to add · drag onto the trunk, the dresser, a shelf or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
 const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
@@ -187,6 +199,8 @@ const boxBtn = $('#box');
 const revealEl = $('#reveal');
 const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
+const secPrevBtn = $('#sec-prev');
+const secNextBtn = $('#sec-next');
 const upBtn = $('#nav-up');
 const downBtn = $('#nav-down');
 const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
@@ -210,6 +224,7 @@ const ui = {
   roomTab: 'wall',
   roomMode: 'color', // which of the style's two colors the swatches edit
   petting: null, // a finger stroking the cat
+  section: 0, // which section of a room several sections wide is on screen in portrait
 };
 
 // ---------- persistence ----------
@@ -226,9 +241,11 @@ function load(saved) {
     // Re-fit saved positions so items follow furniture that has moved since they were placed.
     items: saved.items
       .filter((it) => ITEMS[it.type])
-      .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + SCENE.bedroom.x - OLD_BEDROOM_X } : it))
+      .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + LAYOUT4_BEDROOM_X - OLD_BEDROOM_X } : it))
       .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + LAYOUT5_X.porch - OLD_PORCH_X } : it))
       .map((it) => (layout < 6 ? fromLayout5(it) : it))
+      .map((it) => (layout < 7 && it.x >= LAYOUT6_X.attic ? { ...it, x: it.x + VIEW_W } : it))
+      .map((it) => (layout < 8 ? fromLayout7(it) : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
@@ -298,8 +315,10 @@ function toSvgPoint(e) {
   return new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
 }
 
+// Below the room in portrait, beside it in landscape.
 function overPanel(e) {
-  return e.clientY >= panel.getBoundingClientRect().top;
+  const r = panel.getBoundingClientRect();
+  return e.clientX >= r.left && e.clientY >= r.top;
 }
 
 let toastTimer;
@@ -319,85 +338,149 @@ function preview(id, backed = true) {
 
 // ---------- camera ----------
 
+// Landscape shows a whole room, however many sections wide; portrait shows one section of it at a time.
+const landscape = matchMedia('(orientation: landscape)');
+const sectionCount = (id) => SCENE[id].sections ?? 1;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** The stretch of the house on screen in a scene (world x and width). */
+function viewOf(id, section = ui.section) {
+  const s = SCENE[id];
+  return landscape.matches ? { x: s.x, w: s.w } : { x: s.x + section * VIEW_W, w: VIEW_W };
+}
+const viewSpan = (v) => [v.x, v.x + v.w];
+
 const camRect = $('#cam-rect');
-let camX = SCENE[state.scene].x;
-const setCam = (x, y = 0) => {
+let camX = 0;
+let camW = VIEW_W;
+const setCam = (x, y = 0, w = camW) => {
   camX = x;
-  svg.setAttribute('viewBox', `${x} ${y} ${VIEW_W} ${VIEW_H}`);
+  camW = w;
+  svg.setAttribute('viewBox', `${x} ${y} ${w} ${VIEW_H}`);
   camRect.setAttribute('x', x);
   camRect.setAttribute('y', y);
+  camRect.setAttribute('width', w);
 };
+/** Put the camera on the current view. */
+function fitCam() {
+  const v = viewOf(state.scene);
+  setCam(v.x, 0, v.w);
+}
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-function panTo(sceneId) {
-  if (sceneId === state.scene || ui.panning) return;
-  ui.selected = null;
-  state.scene = sceneId;
-  save();
-  renderPanel();
-  renderSelection();
-  renderNav();
-  renderCatBar();
-  kitty.follow(sceneId);
-  const from = camX;
-  const to = SCENE[sceneId].x;
-  // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
-  const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
-  // Going in or out the front door steps through it: the room fades out sliding on, the other fades in.
-  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(from)].outdoor;
+/**
+ * Move the camera to view `to`. Changing floors `climb`s: the room slides away vertically and the other floor's
+ * room slides in. Going through the front `door` fades the room out sliding on and the other in.
+ */
+function glide(to, { climb = 0, door = false } = {}, done) {
+  const from = { x: camX, w: camW };
   // Trips across the house (from the map) take a little longer than a step next door.
-  const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
+  const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to.x - from.x) / VIEW_W));
   const t0 = performance.now();
   ui.panning = true;
   const step = (now) => {
     const t = dur ? Math.min(1, (now - t0) / dur) : 1;
     if (climb) {
       const p = ease(t) * 2;
-      if (p < 1) setCam(from, -climb * VIEW_H * p);
-      else setCam(to, climb * VIEW_H * (2 - p));
+      if (p < 1) setCam(from.x, -climb * VIEW_H * p, from.w);
+      else setCam(to.x, climb * VIEW_H * (2 - p), to.w);
     } else if (door) {
       const p = ease(t) * 2;
-      const slide = Math.sign(to - from) * DOOR_SLIDE;
+      const slide = Math.sign(to.x - from.x) * DOOR_SLIDE;
       svg.style.opacity = Math.abs(1 - p);
-      if (p < 1) setCam(from + slide * p);
-      else setCam(to - slide * (2 - p));
-    } else setCam(from + (to - from) * ease(t));
+      if (p < 1) setCam(from.x + slide * p, 0, from.w);
+      else setCam(to.x - slide * (2 - p), 0, to.w);
+    } else {
+      const e = ease(t);
+      setCam(from.x + (to.x - from.x) * e, 0, from.w + (to.w - from.w) * e);
+    }
     if (t < 1) return requestAnimationFrame(step);
     svg.style.opacity = '';
     ui.panning = false;
-    if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
-      toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
-    }
+    fitCam(); // the phone may have turned on the way
+    done?.();
   };
   requestAnimationFrame(step);
 }
 
+/** Go to another room, arriving in `section` of it (in portrait). */
+function panTo(sceneId, section = SCENE[sceneId].enter ?? 0) {
+  if (sceneId === state.scene || ui.panning) return;
+  ui.selected = null;
+  state.scene = sceneId;
+  ui.section = section;
+  save();
+  renderPanel();
+  renderSelection();
+  renderNav();
+  renderCatBar();
+  const to = viewOf(sceneId);
+  kitty.follow(sceneId, viewSpan(to));
+  const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(camX) ?? 0);
+  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(camX)].outdoor;
+  glide(to, { climb, door }, () => {
+    if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
+      toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
+    }
+  });
+}
+
+/** Slide to another section of the current room. */
+function showSection(section) {
+  if (ui.panning) return;
+  if (ui.selected) select(null);
+  ui.section = section;
+  renderNav();
+  const to = viewOf(state.scene);
+  kitty.look(viewSpan(to));
+  glide(to);
+}
+
 const sceneAtFloor = (x) => SCENE[sceneAt(x)].floor;
 
-/** Where a side arrow leads: the next room along the current floor. */
+/** The next section along the room in portrait, where one shows at a time (undefined past its ends, and in landscape). */
+function sectionStep(dir) {
+  const section = ui.section + dir;
+  return !landscape.matches && section >= 0 && section < sectionCount(state.scene) ? section : undefined;
+}
+
+/** The next room along the current floor. */
 function neighbour(dir) {
   const here = SCENE[state.scene];
   const floor = SCENES.filter((s) => s.floor === here.floor);
   return floor[floor.indexOf(here) + dir];
 }
 
-function panBy(dir) {
+/** The labelled side arrows go straight to the next room from any section, arriving in its nearest section. */
+function goRoom(dir) {
   const to = neighbour(dir);
-  if (to) panTo(to.id);
+  if (to) panTo(to.id, dir > 0 ? 0 : sectionCount(to.id) - 1);
 }
 
-/** The rooms a floor up and a floor down from the current one (ids, or undefined): a room is reached `via` the one below it. */
+/** Swipes and arrow keys walk: along the room's sections, then on into the next room. */
+function panBy(dir) {
+  const section = sectionStep(dir);
+  if (section === undefined) goRoom(dir);
+  else showSection(section);
+}
+
+/**
+ * The rooms a floor up and a floor down from the current one (ids, or undefined): a room is reached `via` the one below
+ * it. In portrait the way up or down is only at hand in the main section, where the stairs or hatch are.
+ */
 function floorLinks() {
   const here = SCENE[state.scene];
+  if (!landscape.matches && ui.section !== (here.enter ?? 0)) return {};
   return { up: SCENES.find((s) => s.via === here.id)?.id, down: here.via };
 }
 
 function renderNav() {
-  for (const [btn, dir] of [[prevBtn, -1], [nextBtn, 1]]) {
+  for (const [btn, secBtn, dir] of [[prevBtn, secPrevBtn, -1], [nextBtn, secNextBtn, 1]]) {
     const to = neighbour(dir);
     btn.hidden = !to;
     if (to) btn.querySelector('span').textContent = to.name;
+    secBtn.hidden = sectionStep(dir) === undefined;
   }
   const { up, down } = floorLinks();
   upBtn.hidden = !up;
@@ -406,14 +489,23 @@ function renderNav() {
   if (down) downBtn.querySelector('span').textContent = `Downstairs · ${SCENE[down].name}`;
 }
 
-prevBtn.addEventListener('tap', () => panBy(-1));
-nextBtn.addEventListener('tap', () => panBy(1));
+prevBtn.addEventListener('tap', () => goRoom(-1));
+nextBtn.addEventListener('tap', () => goRoom(1));
+secPrevBtn.addEventListener('tap', () => showSection(ui.section - 1));
+secNextBtn.addEventListener('tap', () => showSection(ui.section + 1));
 upBtn.addEventListener('tap', () => panTo(floorLinks().up));
 downBtn.addEventListener('tap', () => panTo(floorLinks().down));
 // Doorways in the scenes lead to other rooms.
 svg.addEventListener('tap', (e) => {
   const exit = e.target.closest('.exit');
   if (exit) panTo(exit.dataset.room);
+});
+// Turning the phone swaps between one section and the whole room.
+landscape.addEventListener('change', () => {
+  if (!ui.panning) fitCam(); // a glide under way lands on the new view itself
+  kitty.look(viewSpan(viewOf(state.scene)));
+  renderNav();
+  renderPanel();
 });
 
 // ---------- scene ----------
@@ -497,8 +589,11 @@ function autoPosition(cat) {
   if (preferred && !here.some((it) => catOf(it) === cat)) return preferred;
   let best;
   let bestScore = -1;
+  let anywhere;
   for (let k = 0; k < 40; k++) {
     const c = randomSpot(cat, state.scene);
+    anywhere ??= c;
+    if (c.x < camX || c.x > camX + camW) continue; // new things land where you can see them
     const same = here.filter((it) => layerOfItem(it) === layerAt(cat, c.y, state.scene));
     const score = same.length ? Math.min(...same.map((s) => Math.hypot(s.x - c.x, s.y - c.y))) : Math.random();
     if (score > bestScore) {
@@ -506,7 +601,7 @@ function autoPosition(cat) {
       best = c;
     }
   }
-  return best;
+  return best ?? anywhere;
 }
 
 function addFromTray(type) {
@@ -530,6 +625,13 @@ function addFromTray(type) {
   }
   popIn(it);
   save();
+  bringIntoView(it);
+}
+
+/** Things that can only go somewhere out of view (the mantel's stockings, seen from a side section) take the view there. */
+function bringIntoView(it) {
+  if (it.x >= camX && it.x <= camX + camW) return;
+  showSection(clamp(Math.floor((it.x - SCENE[state.scene].x) / VIEW_W), 0, sectionCount(state.scene) - 1));
 }
 
 function removeItem(uid) {
@@ -707,7 +809,9 @@ ${BOX_ICON}<b>Unbox</b><small>${locked} inside</small></button>`;
   if (!owned.length) html += `<p class="tray-empty">Your ${cat.name.toLowerCase()} are still boxed up. Tap the box to unpack them!</p>`;
   trayEl.innerHTML = html;
   const fallback = `Tap to add · or drag up onto the ${SCENE[state.scene].name.toLowerCase()}`;
-  hintEl.textContent = owned.length ? (HINTS[`${state.scene}.${cat.id}`] ?? HINTS[cat.id] ?? fallback) : '';
+  const hint = HINTS[`${state.scene}.${cat.id}`] ?? HINTS[cat.id] ?? fallback;
+  // The tray sits beside the room in landscape: things are pulled out sideways, not up.
+  hintEl.textContent = owned.length ? (landscape.matches ? hint.replace('drag up', 'drag') : hint) : '';
 }
 
 tabsEl.addEventListener('tap', (e) => {
@@ -715,7 +819,7 @@ tabsEl.addEventListener('tap', (e) => {
   if (!tab) return;
   ui.tabs[state.scene] = tab.dataset.tab;
   renderPanel();
-  trayEl.scrollLeft = 0;
+  trayEl.scrollTo(0, 0);
 });
 
 trayEl.addEventListener('tap', (e) => {
@@ -757,22 +861,28 @@ function beginDrag(it, pid, ox, oy) {
   svg.setPointerCapture(pid);
 }
 
-/** Touch scrolls the horizontal strips natively; give the mouse drag-to-scroll and a vertical wheel. */
+/**
+ * Touch scrolls the strips natively; give the mouse drag-to-scroll and, on strips that scroll sideways, a vertical
+ * wheel. A strip scrolls sideways in portrait and down in landscape, where the tray wraps into a grid.
+ */
 function mouseScrollable(el) {
   let s = null;
   el.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && isPrimary(e)) s = { pid: e.pointerId, x: e.clientX, left: el.scrollLeft, moved: false };
+    if (e.pointerType !== 'mouse' || !isPrimary(e)) return;
+    const axis = el.scrollWidth > el.clientWidth ? 'x' : el.scrollHeight > el.clientHeight ? 'y' : null;
+    s = axis && { pid: e.pointerId, axis, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
   });
   el.addEventListener('pointermove', (e) => {
     if (!s || s.pid !== e.pointerId || ui.drag) return;
-    const dx = e.clientX - s.x;
+    const d = s.axis === 'x' ? e.clientX - s.x : e.clientY - s.y;
     if (!s.moved) {
-      if (Math.abs(dx) < TAP_SLOP) return;
+      if (Math.abs(d) < TAP_SLOP) return;
       s.moved = true;
-      ui.pending = null; // a sideways scroll is not a pull out of the tray
+      ui.pending = null; // a scroll is not a pull out of the tray
       el.setPointerCapture(e.pointerId);
     }
-    el.scrollLeft = s.left - dx;
+    if (s.axis === 'x') el.scrollLeft = s.left - d;
+    else el.scrollTop = s.top - d;
   });
   const end = (e) => {
     if (s?.pid === e.pointerId) s = null;
@@ -782,7 +892,7 @@ function mouseScrollable(el) {
   el.addEventListener(
     'wheel',
     (e) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
       el.scrollLeft += e.deltaY;
       e.preventDefault();
     },
@@ -832,23 +942,33 @@ window.addEventListener('pointermove', (e) => {
   if (pend && pend.pid === e.pointerId) {
     const dx = e.clientX - pend.x;
     const dy = e.clientY - pend.y;
-    if (dy < -12 && -dy > Math.abs(dx)) {
-      // Pulled a tile upward: spawn the item under the finger and keep dragging it.
+    // Toward the room: up out of the tray below it in portrait, left out of the tray beside it in landscape.
+    const out = landscape.matches ? -dx : -dy;
+    if (out > 12 && out > Math.abs(landscape.matches ? dy : dx)) {
+      // Pulled a tile out: spawn the item under the finger and keep dragging it.
       ui.pending = null;
       const p = toSvgPoint(e);
       const oy = GRAB_OY[ITEMS[pend.type].cat] ?? 0;
       const it = createItem(pend.type, p.x, p.y - oy);
       popIn(it);
-      beginDrag(it, e.pointerId, 0, oy);
+      if (it.x >= camX && it.x <= camX + camW) beginDrag(it, e.pointerId, 0, oy);
+      else {
+        save();
+        bringIntoView(it);
+      }
     }
   }
   const d = ui.drag;
   if (!d || d.pid !== e.pointerId) return;
   const it = byUid(d.uid);
   const p = toSvgPoint(e);
-  Object.assign(it, constrain(catOf(it), p.x - d.ox, p.y - d.oy, state.scene));
-  movedItem(it);
   panel.classList.toggle('trash-hot', overPanel(e));
+  // Things stay in view: in portrait, a room several sections wide keeps them in the section on screen, and a move
+  // that would snap them somewhere out of it (onto the mantel shelf, from a side section) doesn't happen.
+  const to = constrain(catOf(it), clamp(p.x - d.ox, camX, camX + camW), p.y - d.oy, state.scene);
+  if (to.x < camX || to.x > camX + camW) return;
+  Object.assign(it, to);
+  movedItem(it);
 });
 
 function endPointer(e) {
@@ -1057,8 +1177,8 @@ let photo = null; // { blob, url, name }
 function snapshotSVG() {
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', SVG_NS);
-  clone.setAttribute('viewBox', `${camX} 0 ${VIEW_W} ${VIEW_H}`);
-  clone.setAttribute('width', VIEW_W * PHOTO_SCALE);
+  clone.setAttribute('viewBox', `${camX} 0 ${camW} ${VIEW_H}`);
+  clone.setAttribute('width', camW * PHOTO_SCALE);
   clone.setAttribute('height', VIEW_H * PHOTO_SCALE);
   clone.querySelector('#l-sel').replaceChildren();
   clone.querySelector('#exits').remove();
@@ -1079,7 +1199,7 @@ async function takePhoto() {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSVG())}`;
   await img.decode();
-  const w = VIEW_W * PHOTO_SCALE;
+  const w = camW * PHOTO_SCALE;
   const h = VIEW_H * PHOTO_SCALE;
   const canvas = document.createElement('canvas');
   canvas.width = w + PHOTO_PAD * 2;
@@ -1176,20 +1296,21 @@ function playedWhen(t) {
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-/** Swap the house on screen for another game's (or a blank one when `id` is null). */
-function enterGame(id, saved) {
+/** Swap the house on screen for another game's (or a blank one when `id` is null), in `section` of its room if given. */
+function enterGame(id, saved, section) {
   gameId = id;
   Object.assign(state, load(saved));
   ui.selected = null;
   ui.roomOpen = false;
-  setCam(SCENE[state.scene].x);
+  ui.section = section >= 0 && section < sectionCount(state.scene) ? section : (SCENE[state.scene].enter ?? 0);
+  fitCam();
   renderRoom();
   renderScene();
   renderPanel();
   renderNav();
   renderHearts(false);
   renderCatBar();
-  kitty.enter(state.scene);
+  kitty.enter(viewSpan(viewOf(state.scene)));
 }
 
 function renderSaved() {
@@ -1318,7 +1439,8 @@ window.addEventListener('pagehide', () => {
     gameId,
     start: !startEl.hidden,
     tabs: ui.tabs,
-    tray: trayEl.scrollLeft,
+    tray: [trayEl.scrollLeft, trayEl.scrollTop],
+    section: ui.section,
     selected: ui.selected,
     roomOpen: ui.roomOpen,
     roomTab: ui.roomTab,
@@ -1342,7 +1464,7 @@ function resumeSession() {
   }
   const saved = s?.gameId && readGame(s.gameId);
   if (!saved) return false;
-  enterGame(s.gameId, saved);
+  enterGame(s.gameId, saved, s.section);
   for (const [scene, tab] of Object.entries(s.tabs ?? {})) {
     if (SCENE[scene] && CAT[tab]?.scenes.includes(scene)) ui.tabs[scene] = tab;
   }
@@ -1351,7 +1473,7 @@ function resumeSession() {
   if (s.roomOpen) setRoomOpen(true);
   else if (s.selected && byUid(s.selected)) select(s.selected);
   else renderPanel();
-  trayEl.scrollLeft = s.tray ?? 0;
+  if (Array.isArray(s.tray)) trayEl.scrollTo(...s.tray);
   if (s.start) {
     openStart();
   } else {
@@ -1363,12 +1485,12 @@ function resumeSession() {
 
 // ---------- boot ----------
 
-setCam(camX);
+fitCam();
 renderRoom();
 renderScene();
 renderPanel();
 renderNav();
 renderHearts(false);
 renderCatBar();
-kitty.enter(state.scene);
+kitty.enter(viewSpan(viewOf(state.scene)));
 if (!resumeSession()) openStart();

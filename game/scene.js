@@ -3,25 +3,31 @@ import { ITEM_DEFS, shade, starPoints, tone } from './items.js';
 
 export const VIEW_W = 400;
 export const VIEW_H = 620;
-const M = 400; // x offset of the mantel scene
-const S = 800; // x offset of the staircase scene
-const K = 1200; // x offset of the kitchen scene
-const D = 1600; // x offset of the dining room scene
-const P = 2000; // x offset of the photo corner scene
-const B = 2400; // x offset of the powder room scene
-const LD = 2800; // x offset of the upstairs landing scene
-const BD = 3200; // x offset of the bedroom scene
-const CL = 3600; // x offset of the bedroom closet scene
-const BK = 4000; // x offset of the book nook scene
-const KR = 4400; // x offset of the kids' room scene
-const CR = 4800; // x offset of the wrapping room scene
-const ST = 5200; // x offset of the study scene
-const FD = 6000; // x offset of the front door scene, a scene's width past the house so no room shows beside it
-const AT = 6800; // x offset of the attic scene, a scene's width past the front door for the same reason
+const M = 400; // x offset of the mantel scene (three sections wide)
+const MC = M + VIEW_W; // x offset of the mantel's middle section, where the fireplace stands
+const S = 1600; // x offset of the staircase scene
+const K = 2000; // x offset of the kitchen scene
+const D = 2400; // x offset of the dining room scene
+const P = 2800; // x offset of the photo corner scene
+const B = 3200; // x offset of the powder room scene
+const LD = 3600; // x offset of the upstairs landing scene
+const BD = 4000; // x offset of the bedroom scene
+const CL = 4400; // x offset of the bedroom closet scene
+const BK = 4800; // x offset of the book nook scene
+const KR = 5200; // x offset of the kids' room scene
+const CR = 5600; // x offset of the wrapping room scene
+const ST = 6000; // x offset of the study scene
+const FD = 6800; // x offset of the front door scene, a scene's width past the house so no room shows beside it
+const AT = 7600; // x offset of the attic scene (three sections wide), a scene's width past the front door for the same reason
 
+/**
+ * A room is one VIEW_W wide section unless it is `sections` wide (`w` in all). Portrait shows one section at a time;
+ * landscape shows the whole room. `enter` is the main section: the one you arrive in by stairs, doorway or map, which
+ * holds the stairs or hatch and is the one the house map shows.
+ */
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
-  { id: 'mantel', name: 'Mantel', x: M },
+  { id: 'mantel', name: 'Mantel', x: M, sections: 3, enter: 1 },
   { id: 'stairs', name: 'Staircase', x: S },
   { id: 'kitchen', name: 'Kitchen', x: K },
   { id: 'dining', name: 'Dining Room', x: D },
@@ -37,10 +43,10 @@ export const SCENES = [
   { id: 'study', name: 'Study', x: ST, floor: 1 },
   // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
   { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
-  // Up through the landing's ceiling hatch.
-  { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing' },
-];
-const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
+  // Up through the landing's ceiling hatch, which comes up in the middle of the attic's three sections.
+  { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing', sections: 3, enter: 1 },
+].map((s) => ({ ...s, w: (s.sections ?? 1) * VIEW_W }));
+const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 
 /** Which scene a world x coordinate belongs to. */
 export const sceneAt = (x) => SCENES.findLast((s) => x >= s.x).id;
@@ -61,7 +67,7 @@ export const WINDOWS = [
 /** Where each scene's rug lies. */
 export const RUG_SPOTS = {
   tree: { x: 200, y: 574, s: 1 },
-  mantel: { x: M + 200, y: 560, s: 1 },
+  mantel: { x: MC + 200, y: 560, s: 1 },
   stairs: { x: S + 190, y: 556, s: 0.95 },
   kitchen: { x: K + 200, y: 566, s: 0.85 },
   dining: { x: D + 200, y: 552, s: 1.05 },
@@ -74,18 +80,23 @@ export const RUG_SPOTS = {
   kidsroom: { x: KR + 250, y: 566, s: 0.85 },
   craftroom: { x: CR + 200, y: 578, s: 0.9 },
   study: { x: ST + 200, y: 576, s: 0.9 },
-  attic: { x: AT + 200, y: 584, s: 0.85 },
+  attic: { x: AT + 600, y: 584, s: 0.85 },
 };
 
 /** Where each scene's wall art hangs (its centre); the room styling picks the painting or photo wall. */
 export const ART_SPOTS = { landing: { x: LD + 338, y: 258 } };
 
-// Attic fixtures (local coordinates): the steamer trunk (`top` is its lid), the stacked boxes (bottom first)
-// and the hatch in the floor down to the landing.
+// Attic fixtures (local coordinates across all three sections). Left: the rocking chair (`seat` is the top of its
+// seat cushion) and the dresser (`top` of its top). Middle: the steamer trunk (`top` is its lid), the stacked boxes
+// (bottom first) and the hatch in the floor down to the landing. Right: the open shelf unit (`shelves` are the tops
+// of its planks).
 const ATTIC = {
-  trunk: { x0: 34, x1: 150, top: 404 },
-  boxes: [{ x0: 262, x1: 378, top: 398 }, { x0: 280, x1: 360, top: 334 }],
-  hatch: { x0: 160, x1: 240, top: 500, bottom: 548 },
+  rocker: { x: 120, seat: 412 },
+  dresser: { x0: 222, x1: 366, top: 370 },
+  trunk: { x0: 434, x1: 550, top: 404 },
+  boxes: [{ x0: 662, x1: 778, top: 398 }, { x0: 680, x1: 760, top: 334 }],
+  hatch: { x0: 560, x1: 640, top: 500, bottom: 548 },
+  shelf: { x0: 842, x1: 966, top: 168, shelves: [232, 304, 376] },
 };
 
 // The landing's wall shelves above the stairwell (local coordinates; `y` is the top of each plank).
@@ -219,15 +230,18 @@ const SURFACES = {
     { x: [ST + 262, ST + 376], y: [492, 608] }, // floor right of the chair
   ],
   attic: [
-    { x: [AT + 56, AT + 128], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
-    { x: [AT + 300, AT + 340], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
-    { x: [AT + 24, AT + 376], y: [564, 608] }, // floor in front of the hatch
-    { x: [AT + 24, AT + 142], y: [496, 608] }, // floor left of the hatch
-    { x: [AT + 258, AT + 376], y: [496, 608] }, // floor right of the hatch
+    { x: [AT + 456, AT + 528], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
+    { x: [AT + 700, AT + 740], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
+    { x: [AT + 24, AT + 1176], y: [564, 608] }, // floor in front of the hatch, all the way across
+    { x: [AT + 24, AT + 542], y: [496, 608] }, // floor left of the hatch
+    { x: [AT + 658, AT + 1176], y: [496, 608] }, // floor right of the hatch
+    { x: [AT + ATTIC.dresser.x0 + 14, AT + ATTIC.dresser.x1 - 14], y: [ATTIC.dresser.top, ATTIC.dresser.top] }, // dresser
+    { x: [AT + ATTIC.rocker.x - 24, AT + ATTIC.rocker.x + 24], y: [ATTIC.rocker.seat, ATTIC.rocker.seat] }, // rocking chair seat
+    ...ATTIC.shelf.shelves.map((y) => ({ x: [AT + ATTIC.shelf.x0 + 16, AT + ATTIC.shelf.x1 - 16], y: [y, y] })), // shelf unit
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
 const SURFACE_CATS = {
@@ -269,7 +283,7 @@ export const TABLE = { id: 'scene', backY: 440, frontY: 490, backL: D + 84, back
 export const PREVIEW_TABLE = { id: 'pv', backY: -16, frontY: 4, backL: -34, backR: 34, frontL: -44, frontR: 44, drop: 24 };
 /** Chandelier hanging points (centre candle cup) per scene, and the candle cups around it every style keeps. */
 export const CHANDELIERS = {
-  mantel: { x: M + 200, y: 80 },
+  mantel: { x: MC + 200, y: 80 },
   stairs: { x: S + 214, y: 104 },
   dining: { x: D + 200, y: 118 },
   closet: { x: CL + 200, y: 70 },
@@ -398,8 +412,8 @@ function catmull(points, seg = 12) {
 const ZONES = {
   garlands: { x: [CX, CX], y: [140, 440] },
   toppers: { x: [APEX.x, APEX.x], y: [APEX.y, APEX.y] },
-  stockings: { x: [M + 70, M + 318], y: [304, 304] },
-  wreaths: { x: [M + 140, M + 260], y: [110, 210] },
+  stockings: { x: [MC + 70, MC + 318], y: [304, 304] },
+  wreaths: { x: [MC + 140, MC + 260], y: [110, 210] },
   runners: { x: [S + 200, S + 200], y: [300, 300] },
   newel: { x: [NEWEL.x, NEWEL.x], y: [NEWEL.y, NEWEL.y] },
   tablecloths: { x: [D + 200, D + 200], y: [465, 465] },
@@ -431,15 +445,15 @@ const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
 const FLOOR = {
   tree: { x: [44, 356], y: [508, 608] },
-  mantel: { x: [M + 24, M + 376], y: [484, 608] },
+  mantel: { x: [M + 24, M + 3 * VIEW_W - 24], y: [484, 608] },
   stairs: { x: [S + 24, S + 376], y: [496, 608] },
   photo: { x: [P + 56, P + 344], y: [492, 608] },
   landing: { x: [LD + 176, LD + 376], y: [496, 608] },
   kidsroom: { x: [KR + 24, KR + 376], y: [492, 608] },
   craftroom: { x: [CR + 24, CR + 376], y: [536, 608] },
-  attic: { x: [AT + 24, AT + 376], y: [564, 608] },
+  attic: { x: [AT + 24, AT + 1176], y: [564, 608] },
 };
-const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
+const SHELF = { x: [MC + 60, MC + 340], y: [289, 289] };
 const SHELF_DROP_Y = 400; // mantel pieces dragged below this leave the shelf for the floor
 const FLOOR_TOP = 470;
 
@@ -450,7 +464,7 @@ function zone(cat, scene, y) {
     case 'figures':
       return y < SHELF_DROP_Y ? SHELF : FLOOR.mantel;
     case 'accents':
-      return { x: [SCENE_X[scene] + 20, SCENE_X[scene] + 380], y: [40, 608] };
+      return { x: [SCENE[scene].x + 20, SCENE[scene].x + SCENE[scene].w - 20], y: [40, 608] };
     case 'chandelier': {
       const p = CHANDELIERS[scene];
       return { x: [p.x, p.x], y: [p.y, p.y] };
@@ -460,7 +474,7 @@ function zone(cat, scene, y) {
       if (scene === 'kitchen') return { x: [K + 200, K + 200], y: [36, 200] };
       if (scene === 'powder') return { x: [B + 200, B + 200], y: [36, 300] };
       if (scene === 'closet') return { x: [CL + 200, CL + 200], y: [36, 200] };
-      return { x: [M + 200, M + 200], y: [130, 300] };
+      return { x: [MC + 200, MC + 200], y: [130, 300] };
     default:
       return ZONES[cat];
   }
@@ -479,7 +493,7 @@ function stairSpot(x, y) {
 
 /** Where the first item of a category goes in a scene when there is an obvious spot. */
 export const DEFAULT_SPOT = {
-  mantel: { mgarlands: { x: M + 200, y: 300 } },
+  mantel: { mgarlands: { x: MC + 200, y: 300 } },
   stairs: { mgarlands: { x: S + 200, y: RAIL_REF + 12 } },
   kitchen: { mgarlands: { x: K + 200, y: 46 } },
   powder: { mgarlands: { x: B + 200, y: 46 } },
@@ -599,7 +613,7 @@ export function garlandPoints(cat, x, y) {
     if (sceneAt(x) === 'powder') return swoops([B + 10, y], [B + 390, y], 4, 9);
     if (sceneAt(x) === 'closet') return swoops([CL + 10, y], [CL + 390, y], 4, 9);
     // Low enough and it drapes the whole shelf; higher up it spans the chimney breast.
-    return y >= 262 ? swoops([M + 42, y], [M + 358, y], 3, 12) : swoops([M + 88, y], [M + 312, y], 2, 14);
+    return y >= 262 ? swoops([MC + 42, y], [MC + 358, y], 3, 12) : swoops([MC + 88, y], [MC + 312, y], 2, 14);
   }
   const yl = y - 12;
   const yr = y + 12;
@@ -1195,7 +1209,7 @@ function fireplace(stone) {
       .map((k) => `<path d="M${150 + k * 26 + (i % 2) * 13} ${y}v14" stroke="#000" stroke-opacity=".25"/>`)
       .join('')}`)
     .join('');
-  return `<g transform="translate(${M} 0)">
+  return `<g transform="translate(${MC} 0)">
 <rect x="78" y="0" width="244" height="460" fill="#fff" opacity=".04"/>
 <rect x="78" y="0" width="7" height="460" fill="#000" opacity=".2"/><rect x="315" y="0" width="7" height="460" fill="#fff" opacity=".06"/>
 <ellipse class="fireglow" cx="200" cy="500" rx="190" ry="60" fill="url(#fire-glow)"/>
@@ -1345,14 +1359,99 @@ ${stepsArt(STEPS_DOWN)}
 </g>`;
 }
 
+/** The attic's left section: a fringed floor lamp, a rocking chair with a knitted throw, a dresser with a tilting mirror. */
+function atticLeft(fur) {
+  const dk = tone(fur, 0.62);
+  const lt = tone(fur, 1.25);
+  const { rocker: r, dresser: d } = ATTIC;
+  const fringe = Array.from({ length: 9 }, (_, i) => `M${22 + i * 6.5} 300v7`).join('');
+  const lamp = `<circle cx="46" cy="300" r="34" fill="#ffd98a" class="halo"/>
+<ellipse cx="46" cy="468" rx="18" ry="4" fill="#3a2a1e"/><rect x="44" y="300" width="4" height="168" fill="#8a6d1c"/><rect x="45" y="300" width="1.4" height="168" fill="#e6c66a"/>
+<path d="M30 262H62L74 300H18Z" fill="#c8504a" stroke="#8f2d28" stroke-width="1.2" stroke-linejoin="round"/><path d="M34 266H44L36 296H24Z" fill="#fff" opacity=".14"/>
+<path d="${fringe}" stroke="#e8b931" stroke-width="1.6" stroke-linecap="round"/><path d="M18 300H74" stroke="#e8b931" stroke-width="2.4"/>`;
+  const x0 = r.x - 42;
+  const x1 = r.x + 42;
+  const spindles = [-21, -7, 7, 21].map((dx) => `M${r.x + dx} 312V${r.seat - 2}`).join('');
+  const rocker = `<ellipse cx="${r.x}" cy="474" rx="62" ry="4" fill="#000" opacity=".22"/>
+<path d="M${x0 - 20} 458Q${r.x} 482 ${x1 + 22} 452" fill="none" stroke="${dk}" stroke-width="6" stroke-linecap="round"/>
+<path d="M${x0 + 6} ${r.seat + 8}L${x0 + 2} 466M${x1 - 6} ${r.seat + 8}L${x1 - 2} 466" stroke="${dk}" stroke-width="5" stroke-linecap="round"/>
+<path d="M${x0 + 6} 300V${r.seat}M${x1 - 6} 300V${r.seat}" stroke="${fur}" stroke-width="7" stroke-linecap="round"/>
+<path d="${spindles}" stroke="${fur}" stroke-width="4" stroke-linecap="round"/>
+<path d="M${x0 + 2} 304Q${r.x} 288 ${x1 - 2} 304V314Q${r.x} 300 ${x0 + 2} 314Z" fill="${fur}" stroke="${dk}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M${x0 - 6} ${r.seat}H${x1 + 6}L${x1 + 2} ${r.seat + 10}H${x0 - 2}Z" fill="${lt}" stroke="${dk}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M${x0 + 6} 362H${x0 - 10}Q${x0 - 16} 364 ${x0 - 12} ${r.seat}M${x1 - 6} 362H${x1 + 10}Q${x1 + 16} 364 ${x1 + 12} ${r.seat}" fill="none" stroke="${fur}" stroke-width="5" stroke-linecap="round"/>
+<path d="M${r.x - 2} 298Q${x1 - 4} 290 ${x1 + 4} 304L${x1 + 10} 388Q${x1 - 8} 380 ${r.x + 18} 394Q${r.x + 6} 350 ${r.x - 2} 298Z" fill="#b3202e" stroke="#7a1520" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M${r.x + 2} 318Q${x1 - 4} 310 ${x1 + 6} 322M${r.x + 8} 344Q${x1 - 2} 336 ${x1 + 8} 350M${r.x + 14} 370Q${x1} 362 ${x1 + 9} 374" fill="none" stroke="#fff3e2" stroke-width="3" stroke-dasharray="4 3"/>`;
+  const cx = (d.x0 + d.x1) / 2;
+  const drawers = [384, 410, 436].map((y) => `<rect x="${d.x0 + 12}" y="${y}" width="${d.x1 - d.x0 - 24}" height="22" rx="2" fill="${lt}" stroke="${dk}" stroke-width="1.2"/>
+<circle cx="${cx - 30}" cy="${y + 11}" r="3" fill="#c9a227"/><circle cx="${cx + 30}" cy="${y + 11}" r="3" fill="#c9a227"/>`).join('');
+  const dresser = `<ellipse cx="${cx}" cy="473" rx="80" ry="4" fill="#000" opacity=".22"/>
+<path d="M${d.x0 + 10} 300V${d.top}M${d.x1 - 10} 300V${d.top}" stroke="${dk}" stroke-width="6" stroke-linecap="round"/>
+<ellipse cx="${cx}" cy="300" rx="48" ry="60" fill="${fur}" stroke="${dk}" stroke-width="1.4"/><ellipse cx="${cx}" cy="300" rx="42" ry="54" fill="#c9a227"/>
+<ellipse cx="${cx}" cy="300" rx="39" ry="51" fill="url(#mirror-g)" stroke="#8a6d1c" stroke-width="1"/>
+<path d="M${cx - 24} 286L${cx + 2} 254M${cx - 26} 312L${cx - 10} 294" stroke="#fff" stroke-width="3.4" opacity=".35" stroke-linecap="round"/>
+<circle cx="${d.x0 + 10}" cy="302" r="4" fill="#c9a227"/><circle cx="${d.x1 - 10}" cy="302" r="4" fill="#c9a227"/>
+<rect x="${d.x0 + 6}" y="462" width="10" height="9" fill="${dk}"/><rect x="${d.x1 - 16}" y="462" width="10" height="9" fill="${dk}"/>
+<rect x="${d.x0 + 4}" y="${d.top + 8}" width="${d.x1 - d.x0 - 8}" height="${462 - d.top - 8}" fill="${fur}" stroke="${dk}" stroke-width="1.2"/>
+<rect x="${d.x0}" y="${d.top}" width="${d.x1 - d.x0}" height="9" rx="2" fill="${lt}" stroke="${dk}" stroke-width="1.2"/>${drawers}`;
+  // An old cameo portrait, hanging a little crooked.
+  const cameo = `<g transform="translate(-110 0) rotate(-5 300 150)"><path d="M300 104L284 124M300 104L316 124" stroke="#2b2522" stroke-width="1.2"/><circle cx="300" cy="104" r="2" fill="#8a8f96"/>
+<rect x="272" y="124" width="56" height="68" rx="4" fill="#8a6d1c"/><rect x="277" y="129" width="46" height="58" rx="2" fill="#c9a227"/>
+<ellipse cx="300" cy="158" rx="18" ry="24" fill="#f3e6cc"/><path d="M296 176Q288 172 290 162Q288 150 296 144Q306 140 308 150Q314 152 308 158Q310 166 304 168V176Z" fill="#5a3a3a"/></g>`;
+  return `${lamp}${cameo}${dresser}${rocker}`;
+}
+
+/** The attic's right section: an open shelf unit with a cobweb, ice skates hung on a nail, a rocking horse and a sled. */
+function atticRight(fur) {
+  const dk = tone(fur, 0.62);
+  const lt = tone(fur, 1.25);
+  const back = tone(fur, 0.42);
+  const s = ATTIC.shelf;
+  const w = s.x1 - s.x0;
+  const shelves = s.shelves.map((y) => `<rect x="${s.x0 + 8}" y="${y}" width="${w - 16}" height="6" fill="${lt}"/><rect x="${s.x0 + 8}" y="${y + 6}" width="${w - 16}" height="3" fill="#000" opacity=".2"/>`).join('');
+  const shelf = `<ellipse cx="${s.x0 + w / 2}" cy="473" rx="${w / 2 + 10}" ry="4" fill="#000" opacity=".22"/>
+<rect x="${s.x0}" y="${s.top}" width="${w}" height="${470 - s.top}" fill="${back}"/>
+<rect x="${s.x0}" y="${s.top}" width="8" height="${470 - s.top}" fill="${fur}"/><rect x="${s.x1 - 8}" y="${s.top}" width="8" height="${470 - s.top}" fill="${fur}"/>
+<rect x="${s.x0 - 6}" y="${s.top - 8}" width="${w + 12}" height="10" rx="2" fill="${lt}" stroke="${dk}" stroke-width="1.2"/>${shelves}
+<rect x="${s.x0 + 10}" y="${s.shelves.at(-1) + 12}" width="${w / 2 - 12}" height="${458 - s.shelves.at(-1) - 12}" rx="2" fill="${fur}" stroke="${dk}" stroke-width="1.2"/>
+<rect x="${s.x0 + w / 2 + 2}" y="${s.shelves.at(-1) + 12}" width="${w / 2 - 12}" height="${458 - s.shelves.at(-1) - 12}" rx="2" fill="${fur}" stroke="${dk}" stroke-width="1.2"/>
+<circle cx="${s.x0 + w / 2 - 7}" cy="420" r="2.6" fill="#c9a227"/><circle cx="${s.x0 + w / 2 + 7}" cy="420" r="2.6" fill="#c9a227"/>
+<rect x="${s.x0}" y="458" width="${w}" height="12" fill="${dk}"/>
+<path d="M${s.x0 + 8} ${s.top + 34}L${s.x0 + 40} ${s.top + 2}M${s.x0 + 8} ${s.top + 2}L${s.x0 + 34} ${s.top + 40}M${s.x0 + 8} ${s.top + 18}L${s.x0 + 44} ${s.top + 14}
+M${s.x0 + 18} ${s.top + 2}Q${s.x0 + 20} ${s.top + 12} ${s.x0 + 8} ${s.top + 12}M${s.x0 + 30} ${s.top + 2}Q${s.x0 + 30} ${s.top + 24} ${s.x0 + 8} ${s.top + 24}" fill="none" stroke="#fff" stroke-width=".9" opacity=".5"/>`;
+  const boot = (x, y, flip) => `<g transform="translate(${x} ${y}) scale(${flip} 1)"><path d="M-8 -26H6V-6Q14 -4 18 2V8H-8Z" fill="#f4efe6" stroke="#b9ad9a" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M-4 -20H4M-4 -14H4" stroke="#b3202e" stroke-width="1.4"/><path d="M-10 13H20Q24 13 22 9" fill="none" stroke="#9aa5ae" stroke-width="2.6" stroke-linecap="round"/><path d="M-4 8V13M14 8V13" stroke="#9aa5ae" stroke-width="2"/></g>`;
+  const skates = `<circle cx="1010" cy="150" r="2.4" fill="#8a8f96"/><path d="M1010 150L996 196M1010 150L1026 202" stroke="#b3202e" stroke-width="1.6"/>
+${boot(994, 222, 1)}${boot(1028, 228, -1)}`;
+  const hx = 1040;
+  const horse = `<ellipse cx="${hx}" cy="474" rx="64" ry="4" fill="#000" opacity=".22"/>
+<path d="M${hx - 62} 456Q${hx} 482 ${hx + 62} 456" fill="none" stroke="#8f1d2c" stroke-width="6" stroke-linecap="round"/>
+<path d="M${hx - 26} 404L${hx - 40} 464M${hx - 14} 406L${hx - 16} 466M${hx + 16} 406L${hx + 18} 466M${hx + 28} 404L${hx + 42} 464" stroke="#e2d6c0" stroke-width="6" stroke-linecap="round"/>
+<path d="M${hx - 38} 390Q${hx - 58} 400 ${hx - 54} 432" fill="none" stroke="#b3202e" stroke-width="6" stroke-linecap="round"/>
+<path d="M${hx + 26} 392L${hx + 44} 350L${hx + 62} 346L${hx + 76} 362L${hx + 70} 370L${hx + 54} 364L${hx + 42} 404Z" fill="#f4efe6" stroke="#b9ad9a" stroke-width="1.2" stroke-linejoin="round"/>
+<ellipse cx="${hx}" cy="396" rx="44" ry="16" fill="#f4efe6" stroke="#b9ad9a" stroke-width="1.2"/>
+<circle cx="${hx - 20}" cy="392" r="4" fill="#d8cfc0"/><circle cx="${hx - 6}" cy="402" r="3" fill="#d8cfc0"/><circle cx="${hx + 14}" cy="394" r="3.6" fill="#d8cfc0"/>
+<path d="M${hx + 44} 350L${hx + 28} 370L${hx + 34} 380L${hx + 22} 388" fill="none" stroke="#b3202e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M${hx + 58} 346L${hx + 56} 334L${hx + 64} 344Z" fill="#f4efe6" stroke="#b9ad9a" stroke-width="1"/><circle cx="${hx + 62}" cy="354" r="2" fill="#2b2522"/>
+<path d="M${hx + 50} 360L${hx + 72} 366" stroke="#c9a227" stroke-width="1.6"/>
+<path d="M${hx - 18} 382Q${hx} 374 ${hx + 18} 382L${hx + 14} 392Q${hx} 388 ${hx - 14} 392Z" fill="#b3202e"/><path d="M${hx} 386V410" stroke="#c9a227" stroke-width="1.4"/>`;
+  // A wooden sled stood on its tail against the knee wall.
+  const slats = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="-19" y="${i * 25}" width="38" height="22" rx="2" fill="#b3202e" stroke="#7a1520" stroke-width="1"/>`).join('');
+  const sled = `<g transform="translate(1166 324) rotate(5)"><path d="M-6 -24Q0 -44 6 -24" fill="none" stroke="#e8b931" stroke-width="2.4"/>
+<path d="M-13 146V-10Q-13 -26 -3 -24M13 146V-10Q13 -26 3 -24" fill="none" stroke="#9aa5ae" stroke-width="3.4" stroke-linecap="round"/>${slats}
+<path d="M-12 6H12M-12 106H12" stroke="#fff3e2" stroke-width="2" opacity=".5"/></g>`;
+  return `${shelf}${skates}${sled}${horse}`;
+}
+
 function attic(trunk) {
+  const W = 3 * VIEW_W;
   const wood = '#7a5136';
   const dark = '#4e2d17';
   const trunkDark = tone(trunk, 0.7);
   const { trunk: t, boxes, hatch: h } = ATTIC;
-  // Roof slopes from the top corners down to the knee walls at y 250.
+  // Roof slopes from the room's top corners down to the knee walls at y 250.
   const slope = (side) => {
-    const x = (v) => (side < 0 ? v : 400 - v);
+    const x = (v) => (side < 0 ? v : W - v);
     const planks = [1, 2, 3, 4].map((k) => `M${x(140 - k * 28)} 0L${x(0)} ${250 - k * 50}`).join('');
     return `<path d="M${x(0)} 0H${x(140)}L${x(0)} 250Z" fill="${wood}"/><path d="${planks}" stroke="${dark}" stroke-width="1.4" opacity=".6"/>
 <path d="M${x(140)} 0L${x(0)} 250" stroke="${dark}" stroke-width="9"/><path d="M${x(140)} 0L${x(0)} 250" stroke="#a26a42" stroke-width="2" transform="translate(${side * -2} 0)"/>`;
@@ -1360,16 +1459,21 @@ function attic(trunk) {
   const box = ({ x0, x1, top }, bottom, label) => `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bottom - top}" fill="#c8915a" stroke="#9c6b3e" stroke-width="1"/>
 <rect x="${x0}" y="${top}" width="${x1 - x0}" height="5" fill="#000" opacity=".1"/><rect x="${(x0 + x1) / 2 - 7}" y="${top}" width="14" height="${r1((bottom - top) * 0.45)}" fill="#e8d2a8" opacity=".85"/>
 <rect x="${(x0 + x1) / 2 - 26}" y="${r1(top + (bottom - top) * 0.52)}" width="52" height="18" rx="2" fill="#fff6e4"/><text x="${(x0 + x1) / 2}" y="${r1(top + (bottom - top) * 0.52 + 13)}" text-anchor="middle" font-size="11" font-weight="800" fill="#8f1d2c">${label}</text>`;
-  return `<ellipse cx="${AT + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
+  // King posts frame the middle section, braced up to the collar beam that runs the length of the attic.
+  const post = (x, dir) => `<path d="M${x} 136L${x + dir * 56} 74" stroke="${wood}" stroke-width="9"/><path d="M${x} 136L${x + dir * 56} 74" stroke="${dark}" stroke-width="9" opacity=".25" transform="translate(0 3)"/>
+<rect x="${x - 7}" y="74" width="14" height="396" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="${x - 7}" y="74" width="3" height="396" fill="#a26a42"/>`;
+  return `${[200, 600, 1000].map((cx) => `<ellipse cx="${AT + cx}" cy="320" rx="220" ry="250" fill="url(#warm)"/>`).join('')}
 <g transform="translate(${AT} 0)">
-<clipPath id="attic-win-clip"><circle cx="200" cy="158" r="36"/></clipPath>
-<g clip-path="url(#attic-win-clip)"><rect x="164" y="122" width="72" height="72" fill="url(#sky-g)"/>${starDots([[180, 140], [214, 134], [196, 152], [222, 160]])}<circle cx="184" cy="146" r="6" fill="#fdf3c8"/>
-${flakes(164, 72, 118, 8)}<path d="M164 180Q186 170 204 176T236 172V194H164Z" fill="#eef4fb"/></g>
-<circle cx="200" cy="158" r="38" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 120V196M162 158H238" stroke="#efe3cc" stroke-width="4"/>
+<clipPath id="attic-win-clip"><circle cx="600" cy="158" r="36"/></clipPath>
+<g clip-path="url(#attic-win-clip)"><rect x="564" y="122" width="72" height="72" fill="url(#sky-g)"/>${starDots([[580, 140], [614, 134], [596, 152], [622, 160]])}<circle cx="584" cy="146" r="6" fill="#fdf3c8"/>
+${flakes(564, 72, 118, 8)}<path d="M564 180Q586 170 604 176T636 172V194H564Z" fill="#eef4fb"/></g>
+<circle cx="600" cy="158" r="38" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M600 120V196M562 158H638" stroke="#efe3cc" stroke-width="4"/>
 ${slope(-1)}${slope(1)}
-<rect x="96" y="60" width="208" height="14" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="96" y="60" width="208" height="2.4" fill="#a26a42"/>
-<path d="M272 74V128" stroke="#2b2522" stroke-width="1.4"/><rect x="268" y="126" width="8" height="7" rx="1" fill="#8a8f96"/>
-<circle cx="272" cy="142" r="26" fill="#ffd98a" class="halo"/><circle cx="272" cy="141" r="8" fill="#fff3b0" stroke="#e6d28a" stroke-width="1"/>
+${post(410, 1)}${post(790, -1)}
+<rect x="96" y="60" width="${W - 192}" height="14" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="96" y="60" width="${W - 192}" height="2.4" fill="#a26a42"/>
+<path d="M672 74V128" stroke="#2b2522" stroke-width="1.4"/><rect x="668" y="126" width="8" height="7" rx="1" fill="#8a8f96"/>
+<circle cx="672" cy="142" r="26" fill="#ffd98a" class="halo"/><circle cx="672" cy="141" r="8" fill="#fff3b0" stroke="#e6d28a" stroke-width="1"/>
+${atticLeft(trunk)}${atticRight(trunk)}
 <ellipse cx="${(t.x0 + t.x1) / 2}" cy="472" rx="64" ry="4" fill="#000" opacity=".25"/>
 <rect x="${t.x0}" y="${t.top + 8}" width="${t.x1 - t.x0}" height="${470 - t.top - 8}" fill="${trunk}" stroke="${trunkDark}" stroke-width="1.4"/>
 <path d="M${t.x0} ${t.top + 10}V${t.top}Q${(t.x0 + t.x1) / 2} ${t.top - 14} ${t.x1} ${t.top}V${t.top + 10}Z" fill="${tone(trunk, 1.14)}" stroke="${trunkDark}" stroke-width="1.4"/>
@@ -1377,8 +1481,8 @@ ${slope(-1)}${slope(1)}
 <rect x="${(t.x0 + t.x1) / 2 - 7}" y="${t.top + 6}" width="14" height="14" rx="2" fill="#c9a227"/><circle cx="${(t.x0 + t.x1) / 2}" cy="${t.top + 14}" r="2" fill="${trunkDark}"/>
 ${box(boxes[0], 470, 'LIGHTS')}${box(boxes[1], boxes[0].top, 'XMAS')}
 <path d="M${h.x0} ${h.top}H${h.x1}L${h.x1 + 6} ${h.bottom}H${h.x0 - 6}Z" fill="#2a1d15" stroke="${wood}" stroke-width="3" stroke-linejoin="round"/>
-<path d="M180 ${h.bottom}L182 ${h.top - 24}M220 ${h.bottom}L218 ${h.top - 24}" stroke="#a0703f" stroke-width="5" stroke-linecap="round"/>
-<path d="M181 ${h.top - 12}H219M181.5 ${h.top + 4}H218.5M180.6 ${h.top + 20}H219.4M180.3 ${h.top + 36}H219.7" stroke="#8a5a36" stroke-width="3.4"/>
+<path d="M580 ${h.bottom}L582 ${h.top - 24}M620 ${h.bottom}L618 ${h.top - 24}" stroke="#a0703f" stroke-width="5" stroke-linecap="round"/>
+<path d="M581 ${h.top - 12}H619M581.5 ${h.top + 4}H618.5M580.6 ${h.top + 20}H619.4M580.3 ${h.top + 36}H619.7" stroke="#8a5a36" stroke-width="3.4"/>
 </g>`;
 }
 

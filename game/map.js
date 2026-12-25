@@ -238,11 +238,16 @@ const hitArea = (id, seen) =>
  * and draw `layer`; `artOf` draws one around its own origin.
  */
 export function mapMarkup(room, items, artOf, currentId) {
-  const parts = SCENES.map((s) => ({
-    cell: CELLS[s.id],
-    level: s.floor ?? 0,
-    art: () => (s.outdoor ? yardArt : roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId),
-  })).sort((a, b) => a.level - b.level || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
+  const parts = SCENES.map((s) => {
+    // A room of several sections shows its main one, with what stands in it.
+    const shown = s.sections ? { ...s, x: s.x + (s.enter ?? 0) * VIEW_W } : s;
+    const here = items.filter((it) => it.scene === s.id && it.x >= shown.x && it.x < shown.x + VIEW_W);
+    return {
+      cell: CELLS[s.id],
+      level: s.floor ?? 0,
+      art: () => (s.outdoor ? yardArt : roomArt)(shown, room, here, artOf, s.id === currentId),
+    };
+  }).sort((a, b) => a.level - b.level || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
 ${block(-14, -14, -BASE, 2 * VIEW_W + 14, TOTAL_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}${parts.map((p) => p.art()).join('')}</svg>`;
 }

@@ -112,6 +112,11 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav-up { top: 10px; }
 .nav-down { top: auto; bottom: 12px; }
 .nav-floor b { font-size: 13px; }
+/* Section arrows: a bare chevron looks along a room several sections wide; the labelled pills change room. */
+.nav-sec { top: 50%; justify-content: center; width: 42px; height: 42px; min-height: 0; padding: 0 0 3px; border-radius: 50%; }
+.nav-sec b { font-size: 28px; }
+.nav-sec-prev { left: 8px; }
+.nav-sec-next { right: 8px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 
 /* Doorways in the scenes that lead to other rooms (drawn in scene units, so they pan with the room). */
@@ -716,6 +721,60 @@ body.dragging #trash { display: flex; }
 }
 @media (max-width: 390px) {
   h1 .title { display: none; }
+}
+
+/* ---------- landscape: the header runs across the top, the panel stands in a column beside the room ---------- */
+
+@media (orientation: landscape) {
+  body {
+    --side: clamp(250px, 30vw, 340px);
+    display: grid;
+    grid-template: auto 1fr / 1fr var(--side);
+    max-width: none;
+    padding-left: env(safe-area-inset-left);
+  }
+  header {
+    grid-area: 1 / 1 / 2 / 3;
+    padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 14px) 6px 14px;
+  }
+  #stage { grid-area: 2 / 1; }
+  #panel {
+    grid-area: 2 / 2;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    border-radius: 22px 0 0 0;
+    box-shadow: -6px 0 24px rgba(0, 0, 0, .35);
+  }
+  #browse, #edit { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  #edit { overflow-y: auto; }
+  #roomui { flex: 1; min-height: 0; overflow-y: auto; }
+  /* Tabs wrap into rows; the tray wraps into a grid that scrolls down, and tiles pull out sideways toward the room. */
+  #tabs { flex-wrap: wrap; }
+  .tab { flex: 1 0 52px; }
+  #tray {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+    gap: 8px;
+    align-content: start;
+    min-height: 0;
+    overflow: hidden auto;
+    touch-action: pan-y;
+  }
+  .tile { height: 92px; touch-action: pan-y; }
+  .tray-empty { grid-column: 1 / -1; }
+  #tray-hint { flex: none; height: auto; min-height: 16px; padding: 2px 10px 6px; }
+  .edit-head { flex-wrap: wrap; }
+  .edit-head strong { flex-basis: 100%; }
+  .swatches, #room-tray { flex-wrap: wrap; overflow: visible; touch-action: auto; }
+  .rtile { touch-action: auto; }
+  #toast {
+    left: calc(env(safe-area-inset-left) + (100vw - env(safe-area-inset-left) - var(--side)) / 2);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

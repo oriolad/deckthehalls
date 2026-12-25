@@ -10,8 +10,8 @@ const OUTDOOR = SCENES.filter((s) => s.outdoor).map((s) => s.id);
 const SPANS = SCENES.reduce((spans, s) => {
   if (s.outdoor) return spans;
   const last = spans.at(-1);
-  if (last?.[1] === s.x) last[1] += VIEW_W;
-  else spans.push([s.x, s.x + VIEW_W]);
+  if (last?.[1] === s.x) last[1] += s.w;
+  else spans.push([s.x, s.x + s.w]);
   return spans;
 }, []);
 const WALL_H = 470;
@@ -777,7 +777,7 @@ export function floorMarkup(floors) {
   const segments = SCENES.filter((sc) => floors[sc.id]).map((sc) => {
     const v = floors[sc.id];
     const seam = sc.x > 0 ? `<rect x="${sc.x - 1.5}" y="${FLOOR_Y}" width="3" height="${FLOOR_H}" fill="#000" opacity=".2"/>` : '';
-    return surface(optionOf(ROOM_PART.floor, v), v.color, v.accent, `room-fl-${sc.id}`, sc.x, FLOOR_Y, VIEW_W, FLOOR_H) + seam;
+    return surface(optionOf(ROOM_PART.floor, v), v.color, v.accent, `room-fl-${sc.id}`, sc.x, FLOOR_Y, sc.w, FLOOR_H) + seam;
   }).join('');
   return `${segments}${SPANS.map(([x0, x1]) => `<rect x="${x0}" y="${FLOOR_Y}" width="${x1 - x0}" height="${FLOOR_H}" fill="url(#floor-shade)"/>
 <rect x="${x0}" y="460" width="${x1 - x0}" height="12" fill="#e8dcc8"/><rect x="${x0}" y="470" width="${x1 - x0}" height="2" fill="#000" opacity=".2"/>`).join('')}`;

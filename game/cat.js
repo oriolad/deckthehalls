@@ -9,13 +9,12 @@ const FLOOR_Y = 588; // where the cat's paws meet the floor
 const MARGIN = 44; // how close the cat strolls to a room's edges
 const WALK = 110; // scene units per second
 const RUN = 330;
-const FAR = VIEW_W * 1.5; // following you further than this, the cat slips in just out of sight
+const FAR = VIEW_W; // following you from further than this outside the view, the cat slips in just out of sight
 const SIZE = 1.3; // the artwork is drawn small; the cat stands this much bigger in the room
 const MUZZLE = 28; // how far ahead of its paws the cat's lowered head reaches, in artwork units
 const REACH = MUZZLE * SIZE;
 const STROKE_MS = 150; // fastest a stroke purrs out another heart
-const ROOM = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
-const BOWL = { x: ROOM.kitchen + 330, y: 600 };
+const BOWL = { x: SCENES.find((s) => s.id === 'kitchen').x + 330, y: 600 };
 const MEAL = {
   treat: { ms: 1500, hearts: 3 },
   food: { ms: 3600, hearts: 6 },
@@ -111,14 +110,14 @@ const HEART = 'M0 3.6C-4.8 .2 -7.4 -2.2 -7.4 -4.8C-7.4 -7.1 -5.6 -8.6 -3.7 -8.6C
 // ---------- behavior ----------
 
 /**
- * Put the cat in `layer`, sitting in `scene`. `onHeart` runs once for every heart it gives you;
- * `onAte(kind)` when it finishes a treat or a bowl of food.
+ * Put the cat in `layer`. It keeps to the part of the room in view (`[x0, x1]` passed to `enter`, `follow` and
+ * `look`). `onHeart` runs once for every heart it gives you; `onAte(kind)` when it finishes a treat or a bowl of food.
  */
 export function createCat(layer, { onHeart, onAte }) {
   layer.innerHTML = `<g class="cat"></g><g class="cat-bowl" transform="translate(${BOWL.x} ${BOWL.y}) scale(1.2)"></g><g class="cat-treats"></g><g class="cat-fx"></g>`;
   const [el, bowlEl, treatsEl, fxEl] = layer.children;
   const cat = {
-    room: '',
+    view: [0, VIEW_W], // the stretch of the room on screen
     x: 0,
     dir: 1,
     mode: 'sit', // sit | pet | walk | run | eat
@@ -159,10 +158,21 @@ export function createCat(layer, { onHeart, onAte }) {
   }
 
   function wander() {
-    const x0 = ROOM[cat.room];
+    const [x0, x1] = cat.view;
     if (cat.mode !== 'sit' && cat.mode !== 'pet') return;
     if (cat.mode === 'pet') return settle('sit');
-    go(rand(x0 + MARGIN, x0 + VIEW_W - MARGIN), WALK);
+    go(rand(x0 + MARGIN, x1 - MARGIN), WALK);
+  }
+
+  /** Run into view from whichever side the cat is on, slipping in just out of sight when it is far away. */
+  function chase() {
+    const [x0, x1] = cat.view;
+    const fromLeft = cat.x < (x0 + x1) / 2;
+    if (cat.x < x0 - FAR || cat.x > x1 + FAR) {
+      stop();
+      cat.x = fromLeft ? x0 - 60 : x1 + 60;
+    }
+    go(fromLeft ? x0 + rand(90, 170) : x1 - rand(90, 170), RUN);
   }
 
   function step(now) {
@@ -250,37 +260,36 @@ export function createCat(layer, { onHeart, onAte }) {
   }
 
   return {
-    /** A game opened in `sceneId`: the cat is sitting somewhere in the room, next to an empty bowl. */
-    enter(sceneId) {
+    /** A game opened with `view` on screen: the cat is sitting somewhere in it, next to an empty bowl. */
+    enter(view) {
       dropTask();
       heartTimers.forEach(clearTimeout); // a meal's hearts belong to the game it was eaten in
       stop();
       setBowl(0);
-      cat.room = sceneId;
-      cat.x = ROOM[sceneId] + rand(120, VIEW_W - 120);
+      cat.view = view;
+      cat.x = rand(view[0] + 120, view[1] - 120);
       cat.dir = Math.random() < 0.5 ? 1 : -1;
       settle('sit');
     },
-    /** You moved to another room: the cat runs after you. */
-    follow(sceneId) {
+    /** You moved to another room, now showing `view`: the cat runs after you. */
+    follow(sceneId, view) {
       dropTask();
-      cat.room = sceneId;
-      const x0 = ROOM[sceneId];
-      const fromLeft = cat.x < x0 + VIEW_W / 2;
-      if (Math.abs(cat.x - (x0 + VIEW_W / 2)) > FAR) {
-        stop();
-        cat.x = fromLeft ? x0 - 60 : x0 + VIEW_W + 60;
-      }
+      cat.view = view;
       // Back in the kitchen with dinner left in the bowl? Finish it first.
       if (sceneId === 'kitchen' && kibble) return seek({ kind: 'food', x: BOWL.x, ready: 0 }, RUN);
-      go(fromLeft ? x0 + rand(90, 170) : x0 + VIEW_W - rand(90, 170), RUN);
+      chase();
+    },
+    /** The view moved within the room (another section, or the phone turned): the cat comes along if it's left behind. */
+    look(view) {
+      cat.view = view;
+      if (!cat.task && (cat.x < view[0] + MARGIN || cat.x > view[1] - MARGIN)) chase();
     },
 
     /** You tapped the room: the cat comes over, unless it's busy eating. */
     comeTo(x) {
       if (cat.task) return;
-      const x0 = ROOM[cat.room];
-      go(clamp(x, x0 + MARGIN, x0 + VIEW_W - MARGIN), WALK);
+      const [x0, x1] = cat.view;
+      go(clamp(x, x0 + MARGIN, x1 - MARGIN), WALK);
     },
 
     /** A tap or stroke: the cat stops for a cuddle and purrs out a heart. */
@@ -298,9 +307,9 @@ export function createCat(layer, { onHeart, onAte }) {
     /** Toss a treat in front of the cat. Returns false while it is still eating. */
     giveTreat() {
       if (cat.task) return false;
-      const x0 = ROOM[cat.room];
+      const [x0, x1] = cat.view;
       const lo = x0 + MARGIN + REACH;
-      const hi = x0 + VIEW_W - MARGIN - REACH;
+      const hi = x1 - MARGIN - REACH;
       let x = cat.x + cat.dir * 70;
       if (x < lo || x > hi) x = cat.x - cat.dir * 70;
       x = clamp(x, lo, hi);
