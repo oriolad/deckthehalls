@@ -1,5 +1,5 @@
 // Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
-import { ITEM_DEFS, starPoints, tone } from './items.js';
+import { ITEM_DEFS, shade, starPoints, tone } from './items.js';
 
 export const VIEW_W = 400;
 export const VIEW_H = 620;
@@ -13,8 +13,11 @@ const LD = 2800; // x offset of the upstairs landing scene
 const BD = 3200; // x offset of the bedroom scene
 const CL = 3600; // x offset of the bedroom closet scene
 const BK = 4000; // x offset of the book nook scene
-const FD = 4800; // x offset of the front door scene, a scene's width past the house so no room shows beside it
-const AT = 5600; // x offset of the attic scene, a scene's width past the front door for the same reason
+const KR = 4400; // x offset of the kids' room scene
+const CR = 4800; // x offset of the wrapping room scene
+const ST = 5200; // x offset of the study scene
+const FD = 6000; // x offset of the front door scene, a scene's width past the house so no room shows beside it
+const AT = 6800; // x offset of the attic scene, a scene's width past the front door for the same reason
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -29,6 +32,9 @@ export const SCENES = [
   { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1 },
   { id: 'closet', name: 'Closet', x: CL, floor: 1 },
   { id: 'booknook', name: 'Book Nook', x: BK, floor: 1 },
+  { id: 'kidsroom', name: "Kids' Room", x: KR, floor: 1 },
+  { id: 'craftroom', name: 'Wrapping Room', x: CR, floor: 1 },
+  { id: 'study', name: 'Study', x: ST, floor: 1 },
   // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
   { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
   // Up through the landing's ceiling hatch.
@@ -48,6 +54,9 @@ export const WINDOWS = [
   { scene: 'powder', x0: B + 318, x1: B + 368, top: 80, bottom: 210, floor: 294, arch: false },
   { scene: 'bedroom', x0: BD + 152, x1: BD + 248, top: 74, bottom: 210, floor: 468, arch: false },
   { scene: 'booknook', x0: BK + 162, x1: BK + 238, top: 86, bottom: 228, floor: 468, arch: true },
+  { scene: 'kidsroom', x0: KR + 214, x1: KR + 290, top: 84, bottom: 212, floor: 468, arch: false },
+  { scene: 'craftroom', x0: CR + 160, x1: CR + 240, top: 100, bottom: 222, floor: 390, arch: true },
+  { scene: 'study', x0: ST + 312, x1: ST + 376, top: 100, bottom: 240, floor: 468, arch: false },
 ];
 /** Where each scene's rug lies. */
 export const RUG_SPOTS = {
@@ -62,6 +71,9 @@ export const RUG_SPOTS = {
   bedroom: { x: BD + 200, y: 566, s: 1 },
   closet: { x: CL + 200, y: 572, s: 0.9 },
   booknook: { x: BK + 200, y: 570, s: 0.9 },
+  kidsroom: { x: KR + 250, y: 566, s: 0.85 },
+  craftroom: { x: CR + 200, y: 578, s: 0.9 },
+  study: { x: ST + 200, y: 576, s: 0.9 },
   attic: { x: AT + 200, y: 584, s: 0.85 },
 };
 
@@ -89,6 +101,32 @@ export const BOOKCASES = { x: BK + 200, y: 50, cases: [-190, 68], w: 122, side: 
 export const PREVIEW_BOOKCASE = { x: 0, y: 0, cases: [-61], w: 122, side: 8, shelves: [86, 156], cupboard: 162, foot: 204 };
 const CHAIR = { x: BK + 200, y: 424 };
 const SIDE_TABLE_Y = 444; // top of the side table beside the armchair
+
+/**
+ * Kids' room: a bunk bed on the left, a cubby toy shelf on the right. Quilts are drawn around (x, y), the middle
+ * of the top bunk's mattress top; the bottom bunk's mattress top is `lower` below it, each mattress `w` wide. Toy
+ * trains run round an oval track on the floor centred on TRACK (radii `rx`, `ry`).
+ */
+export const BUNKS = { x: KR + 96, y: 262, lower: 142, w: 140 };
+export const TRACK = { x: KR + 250, y: 562, rx: 112, ry: 26 };
+const TOY_SHELF = { top: 340, cubby: 410 }; // local: top of the shelf unit, top of its cubby shelf
+
+/**
+ * Wrapping room: rolls of paper hang on a wall rack of dowels, drawn around (x, y), the middle of the top dowel;
+ * `rows` are each dowel's height from there and `w` their length. Handmade crafts peg on anywhere along the
+ * string line. The worktable's top runs from `backY` to `frontY` (local coordinates).
+ */
+export const RACK = { x: CR + 335, y: 130, rows: [0, 60, 120], w: 112 };
+export const CRAFT_LINE = { x: [CR + 44, CR + 240], y: 66 }; // pegs stop short of the rack, so crafts hang clear of it
+const CRAFT_TABLE = { backY: 392, frontY: 424, backL: 98, backR: 302, frontL: 82, frontR: 318, foot: 522 };
+
+/**
+ * Study: the corkboard over the desk is drawn around its centre (`w` × `h` of cork inside the frame); the desk
+ * chair, its back to the room, around the top centre of its back.
+ */
+export const CORKBOARD = { x: ST + 200, y: 250, w: 160, h: 112 };
+export const OFFICE_CHAIR = { x: ST + 200, y: 404 };
+const DESK_Y = 376; // top of the study desk
 
 /**
  * Surfaces standing items snap to, per scene: `y` is a single height (a shelf) or a band (a table top or
@@ -155,6 +193,31 @@ const SURFACES = {
     { x: [CL + 24, CL + 122], y: [490, 608] }, // floor left of the dress form
     { x: [CL + 278, CL + 376], y: [490, 608] }, // floor right of the dress form
   ],
+  kidsroom: [
+    { x: [KR + 40, KR + 150], y: [BUNKS.y, BUNKS.y] }, // top bunk
+    { x: [KR + 40, KR + 150], y: [BUNKS.y + BUNKS.lower, BUNKS.y + BUNKS.lower] }, // bottom bunk
+    { x: [KR + 226, KR + 278], y: [212, 212] }, // window sill
+    { x: [KR + 306, KR + 376], y: [TOY_SHELF.top, TOY_SHELF.top] }, // top of the toy shelf
+    { x: [KR + 308, KR + 374], y: [TOY_SHELF.cubby, TOY_SHELF.cubby] }, // toy shelf cubbies
+    { x: [KR + 24, KR + 376], y: [492, 608] }, // floor
+  ],
+  craftroom: [
+    { x: [CR + 104, CR + 296], y: [CRAFT_TABLE.backY + 4, CRAFT_TABLE.frontY - 4] }, // worktable
+    { x: [CR + 32, CR + 128], y: [318, 318] }, // shelf under the pegboard
+    { x: [CR + 172, CR + 228], y: [222, 222] }, // window sill
+    { x: [CR + 24, CR + 376], y: [536, 608] }, // floor in front of the table
+    { x: [CR + 24, CR + 72], y: [492, 608] }, // floor left of the table
+    { x: [CR + 328, CR + 376], y: [492, 608] }, // floor right of the table
+  ],
+  study: [
+    { x: [ST + 142, ST + 312], y: [DESK_Y, DESK_Y] }, // desk, right of the lamp
+    { x: [ST + 30, ST + 88], y: [212, 212] }, // upper wall shelf
+    { x: [ST + 30, ST + 88], y: [292, 292] }, // lower wall shelf
+    { x: [ST + 322, ST + 366], y: [240, 240] }, // window sill
+    { x: [ST + 24, ST + 376], y: [556, 608] }, // floor in front of the chair
+    { x: [ST + 24, ST + 140], y: [492, 608] }, // floor left of the chair
+    { x: [ST + 262, ST + 376], y: [492, 608] }, // floor right of the chair
+  ],
   attic: [
     { x: [AT + 56, AT + 128], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
     { x: [AT + 300, AT + 340], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
@@ -164,7 +227,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
 const SURFACE_CATS = {
@@ -176,6 +239,9 @@ const SURFACE_CATS = {
   bedroom: new Set(['pillows', 'bedtime', 'figures']),
   closet: new Set(['accessories', 'closetdecor', 'figures']),
   booknook: new Set(['books', 'shelfdecor', 'figures']),
+  kidsroom: new Set(['plushies', 'figures']),
+  craftroom: new Set(['crafts', 'figures']),
+  study: new Set(['desktop', 'figures']),
   porch: new Set(['bushes', 'yard']),
   attic: new Set(['figures']),
 };
@@ -278,7 +344,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'bedding', 'runners', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'outfits', 'wraps', 'hats', 'throws', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'corkboard', 'bedding', 'bunkbedding', 'runners', 'toytrains', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'craftline', 'paperrolls', 'outfits', 'wraps', 'hats', 'throws', 'chaircovers', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -354,6 +420,12 @@ const ZONES = {
   wraps: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y, DRESS_FORM.y] },
   hats: { x: [DRESS_FORM.x, DRESS_FORM.x], y: [DRESS_FORM.y - HAT_RISE, DRESS_FORM.y - HAT_RISE] },
   wardrobe: { x: CLOSET_ROD.x, y: [CLOSET_ROD.y, CLOSET_ROD.y] },
+  bunkbedding: { x: [BUNKS.x, BUNKS.x], y: [BUNKS.y, BUNKS.y] },
+  toytrains: { x: [TRACK.x, TRACK.x], y: [TRACK.y, TRACK.y] },
+  paperrolls: { x: [RACK.x, RACK.x], y: [RACK.y, RACK.y] },
+  craftline: { x: CRAFT_LINE.x, y: [CRAFT_LINE.y, CRAFT_LINE.y] },
+  corkboard: { x: [CORKBOARD.x, CORKBOARD.x], y: [CORKBOARD.y, CORKBOARD.y] },
+  chaircovers: { x: [OFFICE_CHAIR.x, OFFICE_CHAIR.x], y: [OFFICE_CHAIR.y, OFFICE_CHAIR.y] },
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
@@ -363,6 +435,8 @@ const FLOOR = {
   stairs: { x: [S + 24, S + 376], y: [496, 608] },
   photo: { x: [P + 56, P + 344], y: [492, 608] },
   landing: { x: [LD + 176, LD + 376], y: [496, 608] },
+  kidsroom: { x: [KR + 24, KR + 376], y: [492, 608] },
+  craftroom: { x: [CR + 24, CR + 376], y: [536, 608] },
   attic: { x: [AT + 24, AT + 376], y: [564, 608] },
 };
 const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
@@ -635,11 +709,33 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <circle cx="214" cy="126" r="7" fill="#fdf3c8"/>${flakes(162, 76, 80, 10)}<path d="M162 206Q182 194 202 202T238 198V228H162Z" fill="#eef4fb"/><path d="M178 205l6 -13 6 13Z M187 207l5 -10 5 10Z" fill="#1f4f3a"/></g>
 <path d="${nookArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 86V228M162 168H238" stroke="#efe3cc" stroke-width="4"/>
 <rect x="154" y="228" width="92" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${KR} 0)">
+<clipPath id="kids-win-clip"><rect x="214" y="84" width="76" height="128"/></clipPath>
+<g clip-path="url(#kids-win-clip)"><rect x="214" y="84" width="76" height="128" fill="url(#sky-g)"/>${starDots([[226, 100], [276, 96], [250, 118], [282, 136], [222, 140]])}
+<circle cx="266" cy="112" r="7" fill="#fdf3c8"/>${flakes(214, 76, 80, 10)}<path d="M214 194Q236 182 254 190T290 186V212H214Z" fill="#eef4fb"/></g>
+<rect x="214" y="84" width="76" height="128" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M252 84V212M214 148H290" stroke="#efe3cc" stroke-width="4"/>
+<rect x="206" y="212" width="92" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${CR} 0)">
+<clipPath id="craft-win-clip"><path d="${craftArch}"/></clipPath>
+<g clip-path="url(#craft-win-clip)"><rect x="160" y="100" width="80" height="122" fill="url(#sky-g)"/>${starDots([[174, 130], [224, 122], [196, 150], [230, 170], [170, 176]])}
+<circle cx="182" cy="142" r="6" fill="#fdf3c8"/>${flakes(160, 80, 96, 10)}<path d="M160 202Q182 190 202 198T240 194V222H160Z" fill="#eef4fb"/></g>
+<path d="${craftArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 100V222M160 166H240" stroke="#efe3cc" stroke-width="4"/>
+<rect x="152" y="222" width="96" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${ST} 0)">
+<clipPath id="study-win-clip"><rect x="312" y="100" width="64" height="140"/></clipPath>
+<g clip-path="url(#study-win-clip)"><rect x="312" y="100" width="64" height="140" fill="url(#sky-g)"/>${starDots([[322, 116], [364, 112], [340, 134], [368, 156], [326, 162]])}
+<circle cx="352" cy="128" r="6" fill="#fdf3c8"/>${flakes(312, 64, 96, 8)}<path d="M312 220Q330 210 346 216T376 212V240H312Z" fill="#eef4fb"/><path d="M352 218l5 -12 5 12Z" fill="#1f4f3a"/></g>
+<rect x="312" y="100" width="64" height="140" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M344 100V240M312 170H376" stroke="#efe3cc" stroke-width="4"/>
+<rect x="304" y="240" width="80" height="8" rx="2" fill="#e6d7bd"/>
 </g>`;
 }
 
 const diningArch = 'M150 252 V116 A50 50 0 0 1 250 116 V252Z';
 const nookArch = 'M162 228 V124 A38 38 0 0 1 238 124 V228Z';
+const craftArch = 'M160 222 V140 A40 40 0 0 1 240 140 V222Z';
 
 function dining(wood) {
   const dark = tone(wood, 0.7);
@@ -843,6 +939,182 @@ function bookNook(wood) {
   return `<ellipse cx="${BK + 200}" cy="330" rx="230" ry="250" fill="url(#warm)"/>
 <g transform="translate(${BK} 0)"><g id="art-booknook-cases"><g transform="translate(${BOOKCASES.x - BK} ${BOOKCASES.y})">${bookcasesArt(BOOKCASES, wood)}</g></g>
 <g id="art-booknook-front">${table}${lamp}<g transform="translate(${CHAIR.x - BK} ${CHAIR.y})">${CHAIR_ART}</g></g></g>`;
+}
+
+// ---------- kids' room ----------
+
+const KIDS_PAINT = { cream: '#f3ece0', edge: '#cdbd9f', side: '#e2d6c0', hollow: '#4a3a2c' };
+
+/** The bunk bed, drawn around the middle of the top bunk's mattress top (see BUNKS): plain sheets and pillows until a quilt goes on. */
+export const BUNK_ART = (() => {
+  const { cream, edge, side } = KIDS_PAINT;
+  const { lower, w } = BUNKS;
+  const hw = w / 2;
+  const foot = 470 - BUNKS.y; // the floor
+  const post = (x) => `<rect x="${x - 4}" y="-112" width="8" height="${foot + 112}" fill="${cream}" stroke="${edge}" stroke-width="1"/><rect x="${x + 1}" y="-112" width="3" height="${foot + 112}" fill="#000" opacity=".06"/>
+<circle cx="${x}" cy="-117" r="6.5" fill="${cream}" stroke="${edge}" stroke-width="1"/><circle cx="${x - 2}" cy="-119" r="2" fill="#fff" opacity=".7"/>`;
+  // A mattress with its pillow at the left end, on a deck board.
+  const bunk = (y) => `<rect x="${-hw}" y="${y}" width="${w}" height="18" rx="3" fill="#fbfaf6" stroke="#d9d4c8" stroke-width="1"/><path d="M${-hw + 4} ${y + 9}H${hw - 4}" stroke="#e6e1d4" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M${-hw + 4} ${y + 1}Q${-hw + 5} ${y - 12} ${-hw + 18} ${y - 13}H${-hw + 36}Q${-hw + 44} ${y - 12} ${-hw + 44} ${y + 1}Z" fill="#fdfcf8" stroke="#d9d4c8" stroke-width="1"/>
+<rect x="${-hw - 4}" y="${y + 18}" width="${w + 8}" height="12" fill="${cream}" stroke="${edge}" stroke-width="1"/><rect x="${-hw - 4}" y="${y + 30}" width="${w + 8}" height="4" fill="#000" opacity=".16"/>`;
+  const drawer = `<rect x="${-hw + 4}" y="${lower + 38}" width="${w - 8}" height="${foot - lower - 42}" rx="2" fill="${cream}" stroke="${edge}" stroke-width="1"/>
+<rect x="${-hw + 10}" y="${lower + 43}" width="${w - 20}" height="${foot - lower - 52}" rx="1.5" fill="none" stroke="${edge}" stroke-width=".8"/>
+${[-30, 30].map((x) => `<circle cx="${x}" cy="${(lower + 38 + foot - 4) / 2}" r="3" fill="#e8495a"/>`).join('')}`;
+  const slats = [-10, 6, 22, 38, 54].map((x) => `<rect x="${x - 2}" y="-28" width="4" height="28" fill="${cream}" stroke="${edge}" stroke-width=".8"/>`).join('');
+  const rail = `${slats}<rect x="-26" y="-34" width="${hw + 26}" height="7" rx="2" fill="${cream}" stroke="${edge}" stroke-width="1"/>`;
+  const lx = [hw + 10, hw + 30]; // the ladder's rails, outside the right post
+  const ladder = `<path d="M${lx[0]} ${foot}V-26Q${lx[0]} -36 ${lx[0] - 8} -36M${lx[1]} ${foot}V-26Q${lx[1]} -36 ${lx[1] - 8} -36" stroke="${edge}" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M${lx[0]} ${foot}V-26Q${lx[0]} -36 ${lx[0] - 8} -36M${lx[1]} ${foot}V-26Q${lx[1]} -36 ${lx[1] - 8} -36" stroke="${cream}" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+${[12, 52, 92, 132, 172].map((y) => `<rect x="${lx[0] + 2}" y="${y}" width="${lx[1] - lx[0] - 4}" height="5" rx="1.5" fill="${side}" stroke="${edge}" stroke-width=".8"/>`).join('')}`;
+  return `<ellipse cy="${foot}" rx="112" ry="5" fill="#000" opacity=".25"/><rect x="${-hw}" y="34" width="${w}" height="${lower - 34}" fill="#000" opacity=".14"/>
+${bunk(lower)}${drawer}${bunk(0)}${rail}${post(-hw - 4)}${post(hw + 4)}${ladder}`;
+})();
+
+function kidsRoom() {
+  const { cream, edge, side, hollow } = KIDS_PAINT;
+  const { top, cubby } = TOY_SHELF;
+  // Pennant bunting swagged across the wall over the bunks.
+  const pennants = ['#e8495a', '#f2c14e', '#5fb3a1', '#6b8fd6', '#f28fb0', '#9bd17a', '#e8495a']
+    .map((c, i, all) => {
+      const t = (i + 0.5) / all.length;
+      const x = r1((1 - t) ** 2 * 20 + 2 * (1 - t) * t * 105 + t ** 2 * 190);
+      const y = r1((1 - t) ** 2 * 58 + 2 * (1 - t) * t * 84 + t ** 2 * 58);
+      return `<path d="M${r1(x - 9)} ${y}L${r1(x + 9)} ${y}L${x} ${r1(y + 22)}Z" fill="${c}"/><path d="M${r1(x - 9)} ${y}L${x} ${r1(y + 22)}" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>`;
+    })
+    .join('');
+  const rocket = `<rect x="314" y="226" width="56" height="74" rx="3" fill="#e8b931" stroke="#a8841c" stroke-width="1"/><rect x="319" y="231" width="46" height="64" fill="#1f2f52"/>
+${starDots([[326, 240], [356, 238], [330, 284], [358, 276], [362, 252]])}<path d="M337 278Q342 294 347 278Z" fill="#f2c14e"/><path d="M334 270L327 282H334Z M350 270L357 282H350Z" fill="#e8495a"/>
+<path d="M342 242Q351 252 350 270V279H334V270Q333 252 342 242Z" fill="#f4f6fa" stroke="#b8c2cc" stroke-width=".8"/><circle cx="342" cy="262" r="3.6" fill="#8fd6f5" stroke="#b8c2cc" stroke-width="1"/>`;
+  const hole = (x, y, h) => `<rect x="${x}" y="${y}" width="37" height="${h}" fill="${hollow}"/><rect x="${x}" y="${y}" width="37" height="5" fill="#000" opacity=".3"/><rect x="${x}" y="${y}" width="4" height="${h}" fill="#000" opacity=".2"/>`;
+  const bin = (x, c) => `<path d="M${x + 1} 426H${x + 36}L${x + 34} 462H${x + 3}Z" fill="${c}"/><rect x="${x + 12}" y="432" width="13" height="5" rx="2.5" fill="#000" opacity=".3"/><path d="M${x + 1} 426H${x + 36}" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`;
+  const shelf = `<ellipse cx="341" cy="470" rx="52" ry="4" fill="#000" opacity=".22"/><rect x="296" y="${top + 6}" width="90" height="${464 - top}" fill="${cream}" stroke="${edge}" stroke-width="1"/>
+${hole(302, top + 12, cubby - top - 12)}${hole(343, top + 12, cubby - top - 12)}<rect x="296" y="${cubby}" width="90" height="6" fill="${side}" stroke="${edge}" stroke-width=".8"/>
+${hole(302, cubby + 8, 462 - cubby - 8)}${hole(343, cubby + 8, 462 - cubby - 8)}${bin(302, '#e8495a')}${bin(343, '#5fb3a1')}
+<rect x="292" y="${top}" width="98" height="8" rx="2" fill="${cream}" stroke="${edge}" stroke-width="1"/><rect x="292" y="${top}" width="98" height="2" rx="1" fill="#fff" opacity=".6"/>
+<rect x="296" y="462" width="90" height="8" fill="${edge}"/>`;
+  return `<ellipse cx="${KR + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${KR} 0)"><g id="art-kidsroom-wall"><path d="M20 58Q105 84 190 58" stroke="#e9dcc6" stroke-width="1.4" fill="none"/>${pennants}
+<circle cx="20" cy="58" r="3" fill="#c9a227"/><circle cx="190" cy="58" r="3" fill="#c9a227"/>${rocket}</g>
+<g id="art-kidsroom-shelf">${shelf}</g>
+<g id="art-kidsroom-bunks" transform="translate(${BUNKS.x - KR} ${BUNKS.y})">${BUNK_ART}</g></g>`;
+}
+
+// ---------- wrapping room ----------
+
+/** The paper rack's wall plates and dowels, drawn around the middle of the top dowel (see RACK). */
+export const RACK_ART = (() => {
+  const { rows, w } = RACK;
+  const hw = w / 2;
+  const bottom = rows.at(-1);
+  const plate = (x) => `<rect x="${x - 4}" y="-20" width="8" height="${bottom + 40}" rx="3" fill="#8a5a36" stroke="#5a3620" stroke-width="1"/>${[-12, bottom + 12].map((y) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#c9a227"/>`).join('')}`;
+  return `${plate(-hw + 8)}${plate(hw - 8)}${rows.map((y) => `<rect x="${-hw}" y="${y - 3}" width="${w}" height="6" rx="3" fill="#b07a4c"/><rect x="${-hw}" y="${y - 3}" width="${w}" height="1.6" rx=".8" fill="#d9a774"/>
+<circle cx="${-hw}" cy="${y}" r="4.6" fill="#c9a227"/><circle cx="${hw}" cy="${y}" r="4.6" fill="#c9a227"/>`).join('')}`;
+})();
+
+function craftRoom() {
+  const T = CRAFT_TABLE;
+  const peg = (x, y) => `<rect x="${x - 1.2}" y="${y}" width="2.4" height="7" fill="#5a5f66"/>`;
+  const scissors = `${peg(46, 128)}<circle cx="40" cy="141" r="6" fill="none" stroke="#d62839" stroke-width="3"/><circle cx="52" cy="141" r="6" fill="none" stroke="#d62839" stroke-width="3"/>
+<path d="M43 147L41 184L47 152Z M49 147L51 184L45 152Z" fill="#c8d0d8" stroke="#8a949e" stroke-width=".6"/><circle cx="46" cy="151" r="1.6" fill="#5a5f66"/>`;
+  const tape = `${peg(88, 126)}<circle cx="88" cy="146" r="12" fill="none" stroke="#efe6d2" stroke-width="7"/><circle cx="88" cy="146" r="8" fill="none" stroke="#b07a4c" stroke-width="1.6"/>`;
+  const ruler = `<rect x="118" y="120" width="10" height="110" rx="1.5" fill="#e8b931" stroke="#a8841c" stroke-width=".8"/>
+<path d="${Array.from({ length: 10 }, (_, i) => `M118 ${130 + i * 10}h${i % 2 ? 3 : 5}`).join('')}" stroke="#5a3620" stroke-width=".8"/>`;
+  const spools = ['#d62839', '#2e9e55', '#e8b931', '#f4f6fa']
+    .map((c, i) => {
+      const x = 38 + i * 20;
+      return `<rect x="${x - 7}" y="228" width="14" height="20" rx="1.5" fill="${c}" stroke="${shade(c, -0.3)}" stroke-width=".6"/><path d="M${x - 7} 233h14M${x - 7} 238h14M${x - 7} 243h14" stroke="${shade(c, -0.18)}" stroke-width=".6"/>
+<rect x="${x - 9}" y="225" width="18" height="3.4" rx="1" fill="#d9c29a"/><rect x="${x - 9}" y="247" width="18" height="3.4" rx="1" fill="#d9c29a"/>`;
+    })
+    .join('');
+  const pegboard = `<defs><pattern id="craft-peg" patternUnits="userSpaceOnUse" width="12" height="12"><rect width="12" height="12" fill="#c8a27a"/><circle cx="6" cy="6" r="1.4" fill="#6b4c32"/></pattern></defs>
+<rect x="14" y="104" width="132" height="192" rx="2" fill="#8a5a36"/><rect x="20" y="110" width="120" height="180" fill="url(#craft-peg)"/><rect x="20" y="110" width="120" height="4" fill="#000" opacity=".15"/>
+${scissors}${tape}${ruler}<rect x="26" y="236" width="96" height="4" rx="2" fill="#5a5f66"/>${spools}<path d="M38 248q-5 14 3 24q6 8 0 16" stroke="#d62839" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  const shelf = `<rect x="18" y="318" width="124" height="6" rx="1.5" fill="#9a6a40"/><rect x="18" y="318" width="124" height="1.6" fill="#c08a56"/>
+<path d="M32 324v10l10 -10Z M128 324v10l-10 -10Z" fill="#7a5130"/><rect x="18" y="324" width="124" height="3" fill="#000" opacity=".12"/>`;
+  const line = `<path d="M24 ${CRAFT_LINE.y}H272" stroke="#d9c29a" stroke-width="1.4"/><path d="M24 ${CRAFT_LINE.y}H272" stroke="#a8875a" stroke-width="1.4" stroke-dasharray="1.4 4" opacity=".6"/>
+<circle cx="24" cy="${CRAFT_LINE.y}" r="3.4" fill="#c9a227"/><circle cx="272" cy="${CRAFT_LINE.y}" r="3.4" fill="#c9a227"/>`;
+  // Butcher-block worktable: strips run from the back edge to the front; tissue paper waits on the shelf below.
+  const strips = Array.from({ length: 9 }, (_, i) => {
+    const t = (i + 1) / 10;
+    return `M${r1(lerp([T.backL, T.backR], t))} ${T.backY}L${r1(lerp([T.frontL, T.frontR], t))} ${T.frontY}`;
+  }).join('');
+  const leg = (x, top, bottom, fill) => `<rect x="${x}" y="${top}" width="12" height="${bottom - top}" fill="${fill}"/><rect x="${x}" y="${bottom - 4}" width="12" height="4" fill="#3e2414"/>`;
+  const tissue = ['#f4f6fa', '#d62839', '#f2c14e', '#2e9e55']
+    .map((c, i) => `<rect x="${126 + (i % 2) * 3}" y="${T.foot - 50 - i * 5}" width="${54 - i * 2}" height="5" rx="1" fill="${c}" stroke="#00000022" stroke-width=".5"/>`)
+    .join('');
+  const table = `<ellipse cx="200" cy="${T.foot}" rx="128" ry="5" fill="#000" opacity=".25"/>
+${leg(T.backL + 6, T.backY, T.foot - 26, '#5a3620')}${leg(T.backR - 18, T.backY, T.foot - 26, '#5a3620')}
+<rect x="${T.frontL + 10}" y="${T.foot - 40}" width="${T.frontR - T.frontL - 20}" height="6" fill="#9a6a40"/>${tissue}
+<path d="M${T.backL} ${T.backY}H${T.backR}L${T.frontR} ${T.frontY}H${T.frontL}Z" fill="#d9b48a"/><path d="${strips}" stroke="#b8905f" stroke-width="1"/>
+<path d="M${T.backL} ${T.backY}H${T.backR}" stroke="#ecd0a8" stroke-width="2"/><path d="M${T.backL + 14} ${T.backY + 6}H${T.backL + 96}L${T.frontL + 92} ${T.frontY - 6}H${T.frontL + 16}Z" fill="#3f8a5c" opacity=".85"/>
+<rect x="${T.frontL}" y="${T.frontY}" width="${T.frontR - T.frontL}" height="14" fill="#b07a4c"/><rect x="${T.frontL}" y="${T.frontY}" width="${T.frontR - T.frontL}" height="1.6" fill="#ecd0a8"/>
+${leg(T.frontL + 6, T.frontY + 14, T.foot, '#7a5130')}${leg(T.frontR - 18, T.frontY + 14, T.foot, '#7a5130')}`;
+  return `<ellipse cx="${CR + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${CR} 0)"><g id="art-craftroom-wall">${pegboard}${shelf}${line}<g transform="translate(${RACK.x - CR} ${RACK.y})">${RACK_ART}</g></g>
+<g id="art-craftroom-table">${table}</g></g>`;
+}
+
+// ---------- study ----------
+
+/** The corkboard in its frame, drawn around its centre (see CORKBOARD). */
+export const CORK_ART = (() => {
+  const { w, h } = CORKBOARD;
+  const specks = Array.from({ length: 46 }, (_, i) => {
+    const x = r1(-w / 2 + 4 + ((i * 47) % (w - 8)));
+    const y = r1(-h / 2 + 4 + ((i * 29) % (h - 8)));
+    return `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.8 : 1.2}" fill="#8a6440" opacity=".55"/>`;
+  }).join('');
+  return `<rect x="${-w / 2 - 7}" y="${-h / 2 - 7}" width="${w + 14}" height="${h + 14}" rx="3" fill="#6b4226" stroke="#4e2d17" stroke-width="1"/>
+<rect x="${-w / 2 - 7}" y="${-h / 2 - 7}" width="${w + 14}" height="2" rx="1" fill="#a26a42"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#c69c6d"/>${specks}
+<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="4" fill="#000" opacity=".15"/>`;
+})();
+
+/** The leather desk chair, its back to the room, drawn around the top centre of its back (see OFFICE_CHAIR). */
+export const OFFICE_CHAIR_ART = (() => {
+  const leather = '#6b2e1e';
+  const dark = '#3e1810';
+  const light = '#8c4630';
+  const arm = (s) => `<rect x="${s * 58 - (s < 0 ? 0 : 14)}" y="36" width="14" height="8" rx="3" fill="#2b2522"/><rect x="${s * 52 - 2}" y="44" width="4" height="26" fill="#2b2522"/>`;
+  const buttons = [16, 34, 52].flatMap((y, i) => (i % 2 ? [-10, 10] : [-20, 0, 20]).map((x) => [x, y]));
+  return `<ellipse cy="138" rx="58" ry="5" fill="#000" opacity=".28"/>
+<path d="M0 114L-46 126M0 114L46 126M0 114L-18 132M0 114L18 132" stroke="#2b2522" stroke-width="5" stroke-linecap="round"/>
+${[[-46, 129], [46, 129], [-18, 135], [18, 135]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#1d1d1d"/>`).join('')}
+<rect x="-4" y="82" width="8" height="34" fill="#6f7780"/><rect x="-4" y="82" width="3" height="34" fill="#fff" opacity=".25"/>
+<path d="M-54 70Q0 62 54 70L52 86Q0 92 -52 86Z" fill="#4a2418" stroke="${dark}" stroke-width=".8"/>${arm(-1)}${arm(1)}
+<path d="M-40 74V14Q-40 0 -26 -2Q0 -6 26 -2Q40 0 40 14V74Z" fill="${leather}" stroke="${dark}" stroke-width="1"/>
+<path d="M-32 70V16Q-32 6 -20 5Q0 2 20 5Q32 6 32 16V70Z" fill="none" stroke="${dark}" stroke-width="1" opacity=".5"/>
+${buttons.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="${dark}"/>`).join('')}<path d="M-30 6Q0 0 30 6" stroke="${light}" stroke-width="2.4" fill="none" opacity=".6"/>`;
+})();
+
+function study() {
+  const wood = '#6b4226';
+  const dark = '#4e2d17';
+  const hi = '#a26a42';
+  const pull = (x, y) => `<rect x="${x - 7}" y="${y - 1.6}" width="14" height="3.2" rx="1.6" fill="#c9a227"/>`;
+  const drawer = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${wood}" stroke="${dark}" stroke-width="1"/>${pull(x + w / 2, y + Math.min(h / 2, 11))}`;
+  const clockHand = (deg, len, wd) => {
+    const a = (deg * Math.PI) / 180;
+    return `<path d="M200 112L${r1(200 + len * Math.sin(a))} ${r1(112 - len * Math.cos(a))}" stroke="#2b2522" stroke-width="${wd}" stroke-linecap="round"/>`;
+  };
+  // Nearly midnight on Christmas Eve.
+  const clock = `<circle cx="200" cy="112" r="28" fill="${wood}" stroke="${dark}" stroke-width="1"/><circle cx="200" cy="112" r="23" fill="#f4efe2"/>
+<path d="${Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI) / 6;
+    const [s, c] = [Math.sin(a), Math.cos(a)];
+    return `M${r1(200 + 19 * s)} ${r1(112 - 19 * c)}L${r1(200 + (i % 3 ? 21 : 17) * s)} ${r1(112 - (i % 3 ? 21 : 17) * c)}`;
+  }).join('')}" stroke="#2b2522" stroke-width="1.2"/>${clockHand(-30, 17, 1.6)}${clockHand(-2.5, 11, 2.4)}<circle cx="200" cy="112" r="2" fill="#c9a227"/>`;
+  const shelf = (y) => `<rect x="18" y="${y}" width="82" height="6" rx="1.5" fill="${wood}"/><rect x="18" y="${y}" width="82" height="1.6" fill="${hi}"/><rect x="18" y="${y + 6}" width="82" height="3" fill="#000" opacity=".15"/>`;
+  const lamp = `<circle cx="108" cy="340" r="40" fill="#ffd98a" class="halo"/><ellipse cx="108" cy="${DESK_Y - 2}" rx="14" ry="3.4" fill="#a8841c"/><rect x="106.6" y="346" width="2.8" height="${DESK_Y - 348}" fill="#c9a227"/>
+<path d="M120 346V358" stroke="#c9a227" stroke-width=".8"/><circle cx="120" cy="359" r="1.6" fill="#c9a227"/><path d="M90 346H126Q118 350 108 350Q98 350 90 346Z" fill="#fff6d0" opacity=".8"/>
+<path d="M86 346Q86 330 108 330Q130 330 130 346Z" fill="#1f6a3a" stroke="#134428" stroke-width="1"/><path d="M92 340Q96 334 106 333" stroke="#fff" stroke-width="1.6" fill="none" opacity=".35"/>`;
+  const desk = `<ellipse cx="200" cy="470" rx="140" ry="4" fill="#000" opacity=".25"/>
+<rect x="72" y="${DESK_Y + 10}" width="78" height="80" fill="${wood}" stroke="${dark}" stroke-width="1.2"/>${drawer(76, DESK_Y + 14, 70, 22)}${drawer(76, DESK_Y + 39, 70, 22)}${drawer(76, DESK_Y + 64, 70, 22)}
+<rect x="250" y="${DESK_Y + 10}" width="78" height="80" fill="${wood}" stroke="${dark}" stroke-width="1.2"/>${drawer(254, DESK_Y + 14, 70, 22)}${drawer(254, DESK_Y + 39, 70, 47)}
+<rect x="150" y="${DESK_Y + 10}" width="100" height="80" fill="#2e1d12"/><rect x="150" y="${DESK_Y + 10}" width="100" height="6" fill="#000" opacity=".3"/>
+<rect x="66" y="${DESK_Y}" width="268" height="10" rx="2" fill="${wood}" stroke="${dark}" stroke-width="1"/><rect x="66" y="${DESK_Y}" width="268" height="2" rx="1" fill="${hi}"/>${lamp}`;
+  return `<ellipse cx="${ST + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${ST} 0)"><g id="art-study-wall">${clock}${shelf(212)}${shelf(292)}<g transform="translate(${CORKBOARD.x - ST} ${CORKBOARD.y})">${CORK_ART}</g></g>
+<g id="art-study-desk">${desk}</g><g id="art-study-chair" transform="translate(${OFFICE_CHAIR.x - ST} ${OFFICE_CHAIR.y})">${OFFICE_CHAIR_ART}</g></g>`;
 }
 
 function closet(cream) {
@@ -1163,7 +1435,7 @@ ${ITEM_DEFS}
 </defs>
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g><g id="art-attic"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}<g id="art-attic"></g>
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;
