@@ -1,6 +1,6 @@
 // Kids' bath decorations: bubble baths (origin: middle of the tub's rim, see TUB in scene.js; each piles the
-// tub's foam in its own colors and tops it off), bath toys (origin: bottom centre, standing on the rim, the wall
-// shelf, the window sill or the floor) and hooded towels (origin: the middle peg of the towel rail, see TOWEL_PEG;
+// tub's foam in its own colors and tops it off), bath toys (origin: bottom centre, standing on the tub or sink rim,
+// the mirror shelf, the window sill or the floor) and hooded towels (origin: the middle peg of the towel rail, see TOWEL_PEG;
 // the hood hangs over the peg with the towel draped below it to y 150).
 import { GOLD, RAINBOW, caneShape, shade, snowflakeShape, standHit, starPoints } from './items.js';
 import { PEG_RAIL_ART, TUB_ART, foamArt } from './scene.js';
