@@ -825,6 +825,7 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <circle cx="212" cy="186" r="6" fill="#fdf3c8"/>${flakes(168, 64, 146, 8)}<path d="M168 244Q186 234 202 240T232 236V262H168Z" fill="#eef4fb"/></g>
 <path d="${catArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 150V262M168 210H232" stroke="#efe3cc" stroke-width="4"/>
 <rect x="160" y="262" width="80" height="8" rx="2" fill="#e6d7bd"/>
+</g>
 <g transform="translate(${KB} 0)">
 <clipPath id="bath-win-clip"><rect x="164" y="92" width="72" height="104"/></clipPath>
 <g clip-path="url(#bath-win-clip)"><rect x="164" y="92" width="72" height="104" fill="url(#sky-g)"/>${starDots([[176, 108], [224, 104], [198, 124], [228, 146], [172, 150]])}
