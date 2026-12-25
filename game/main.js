@@ -1,7 +1,7 @@
 import { CAT_NAME, createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
-import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
+import { MAP_ASPECT, mapLabels, mapMarkup } from './map.js';
 import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
@@ -1015,15 +1015,12 @@ function openMap() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
   const items = state.items.map((it) => ({ ...it, scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
-  const labels = SCENES.map((s) => {
-    const { left, top } = labelSpot(s.id);
-    const here = s.id === state.scene;
-    const n = items.filter((it) => it.scene === s.id).length;
-    const count = n ? `<small aria-label="${n} decoration${n === 1 ? '' : 's'}">${n}</small>` : '';
-    return `<button class="map-label${here ? ' on' : ''}" data-room="${s.id}"${here ? ' aria-current="location"' : ''} style="left:${left}%;top:${top}%">${s.name}${count}</button>`;
-  }).join('');
-  mapView.innerHTML = mapMarkup(state.room, items, itemInner, state.scene) + labels;
+  const counts = {};
+  for (const it of items) counts[it.scene] = (counts[it.scene] ?? 0) + 1;
+  mapView.innerHTML = `<div class="map-house">${mapMarkup(state.room, items, itemInner, state.scene)}${mapLabels(state.scene, counts)}</div>`;
   mapModal.hidden = false;
+  // The house is wider than a phone: start with the room you're in in the middle.
+  mapView.scrollLeft = mapView.querySelector('.map-label.on').offsetLeft - mapView.clientWidth / 2;
 }
 
 function closeMap() {

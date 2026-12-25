@@ -1,34 +1,60 @@
-// The house map: a cutaway dollhouse of the ground floor, seen from above and to one side.
-// Walls and furniture fronts reuse the live scene artwork (through <use>), so the map always shows the
-// current colors and decorations. Rooms are laid out in scene units: x along the back wall, y from the
-// back wall towards the viewer, z up.
+// The house map: a dollhouse with its front taken off, seen straight on from a little above. Each storey is one row of
+// rooms in the order the camera pans through them, so left and right on the map are left and right in the house.
+// The upstairs sits right on top of the downstairs, the attic inside the roof, and the front door's yard beside
+// the house. Walls and furniture fronts reuse the live scene artwork (through <use>), so the map always shows the
+// current colors and decorations. Rooms are laid out in scene units: x along the back wall, y from the back wall
+// towards the viewer, z up.
 import { shade, tone } from './items.js';
 import { ROOM_PART, optionOf, surface } from './room.js';
 import { PORCH, SCENES, VIEW_W } from './scene.js';
 
-const EX = [0.94, 0.2];
-const EY = [-0.13, 0.72];
-const EZ = 0.76;
+const EX = [1, 0];
+const EY = [0, 0.4];
+const EZ = 1;
 const WALL = 410; // wall height: the scenes' top 60 units are cut away
 const WALL_FOOT = 470; // scene y where walls meet the floor
-const DEPTH = 710; // row pitch; each row's back wall hides the front of the floor behind it
-const FRONT_DEPTH = 330; // the front row has nothing before it
-const SEEN = DEPTH - Math.round((WALL * EZ) / EY[1]); // depth of floor left visible
-const ROWS = 4;
+const DEPTH = 280; // how far each room's floor runs from its back wall to the open front
+const SHIFT = (DEPTH * -EY[0]) / EX[0]; // how far right of a back wall point the front of the room covers it on screen
+// How much higher a point must stand, per unit nearer the viewer, to cover the same spot on screen.
+const RISE = (EY[1] + EX[1] * (-EY[0] / EX[0])) / EZ;
+// Just high enough that the floor above meets the top of the back wall on screen and hides none of it.
+const CEIL = WALL + Math.ceil(DEPTH * RISE);
+const SLAB = 34; // thickness of the floor between storeys
+const STOREY = CEIL + SLAB;
+const SIDE = 14; // thickness of the house's outer walls
+const PARTITION = 16; // thickness of the walls between rooms
 const BASE = 40;
+const APRON = 70; // snowy ground in front of the house
 const CAP = '#f3ead8';
+const SNOW = '#f4f8fc';
+const ROOF = '#4d5d76';
 
-// Rooms wrap around the house in the order the camera pans through them, ending out front in the yard before
-// the front door. Upstairs rooms float one storey up over the back of the house, clear of the ground floor's
-// walls; the bedroom's closet juts out past the house's right side and the book nook sits one row further
-// back, behind the landing. The kids' room sits behind the closet, the study beside it, and the wrapping room
-// behind the study. The attic floats another storey up, over the bedroom, clear of the book nook and kids' room.
-const CELLS = {
-  tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3],
-  landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], kidsroom: [2, -1], craftroom: [3, -1], study: [3, 0], attic: [1, 0],
+// Each room's place along its storey. The front door's yard is beside the house, past the powder room; the attic
+// is in the middle of the roof.
+const COLS = {
+  tree: 0, mantel: 1, stairs: 2, kitchen: 3, dining: 4, photo: 5, powder: 6, porch: 7,
+  landing: 0, bedroom: 1, closet: 2, booknook: 3, kidsroom: 4, craftroom: 5, study: 6, attic: 3,
 };
-const STOREY = 760; // height of a floor above the one below, in the exploded view
-const SLAB = 24; // thickness of an upstairs floor
+const HW = 7 * VIEW_W; // the house's width inside its outer walls
+const YARD_X = HW + SIDE;
+const ATTIC_X = COLS.attic * VIEW_W;
+// The roof is a gable whose ridge runs front to back over the attic, high enough over the attic's walls that its
+// front edge hides none of the attic's back wall, sloping down to EAVE_Z over the outer walls.
+const EAVE_Z = 60;
+const PITCH = (CEIL - EAVE_Z) / (HW / 2 + SIDE - VIEW_W / 2 - SHIFT);
+const RIDGE = CEIL + Math.ceil(PITCH * (VIEW_W / 2 + SHIFT));
+const EAVE = 30; // how far the roof overhangs the outer walls
+const roofZ = (x) => RIDGE - PITCH * Math.abs(x - HW / 2);
+const CHIMNEY = { x: 540, y: 60, w: 76, d: 76 }; // over the mantel
+
+const ICONS = {
+  tree: '🎄', mantel: '🔥', stairs: '🪜', kitchen: '🍪', dining: '🍽️', photo: '📸', powder: '🧼', porch: '🚪',
+  landing: '🪴', bedroom: '🛏️', closet: '👗', booknook: '📚', kidsroom: '🧸', craftroom: '🎁', study: '✏️', attic: '📦',
+};
+const FLOOR_NAMES = ['Downstairs', 'Upstairs'];
+
+const STEP_H = PORCH.step.foot - PORCH.step.front; // the doorstep's step and landing each rise one riser
+const STOOP_H = PORCH.landing.foot - PORCH.landing.front + STEP_H;
 const BEDROOM_FOOT = 574; // scene y where the bed's legs meet the floor
 const NOOK_FOOT = 522; // scene y where the armchair and side table meet the floor
 const NOOK_TABLE_Y = 444; // scene y of the book nook's side table top
@@ -40,22 +66,27 @@ const CRAFT_FOOT = 522; // scene y where the wrapping room's worktable meets the
 const CRAFT_TABLE_DEPTH = 120;
 const DESK_Y = 376; // scene y of the study desk's top
 const CHAIR_FOOT = 542; // scene y where the study chair's casters meet the floor
-const STEP_H = PORCH.step.foot - PORCH.step.front; // the doorstep's step and landing each rise one riser
-const STOOP_H = PORCH.landing.foot - PORCH.landing.front + STEP_H;
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
-const originOf = ([col, row], level = 0) => project(col * VIEW_W, row * DEPTH, level * STOREY);
+const levelOf = (s) => s.floor ?? 0;
+const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+/** A room's corner where its back wall meets its floor on the left, in house coordinates. */
+const cornerOf = (s) => [s.outdoor ? YARD_X : COLS[s.id] * VIEW_W, 0, levelOf(s) * STOREY];
+/** How high a room's ceiling is `x` along it: the attic's follows the roof. */
+const ceilingAt = (s, x) => (s.id === 'attic' ? roofZ(ATTIC_X + x) : CEIL);
 
-const TOTAL_DEPTH = (ROWS - 1) * DEPTH + FRONT_DEPTH;
-// Every room's back wall: its top left corner sets the top of the map, its foot on the right the right edge.
-const BACKS = SCENES.map((s) => ({ col: CELLS[s.id][0], row: CELLS[s.id][1], level: s.floor ?? 0 }));
-const VIEW = {
-  x: project(0, TOTAL_DEPTH)[0] - 40,
-  y: Math.min(...BACKS.map((b) => project(b.col * VIEW_W, b.row * DEPTH, b.level * STOREY + WALL)[1])) - 40,
-};
-VIEW.w = Math.ceil(Math.max(...BACKS.map((b) => project((b.col + 1) * VIEW_W, b.row * DEPTH)[0])) + 40 - VIEW.x);
-VIEW.h = Math.ceil(project(2 * VIEW_W, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
+// The map's frame: the ground's corners, the roof's eaves and ridge and the chimney, with room on the left for the
+// floor signs.
+const SIGN_W = 330;
+const FRAME = [
+  [-SIDE, -SIDE, -BASE], [-SIDE, DEPTH + APRON, -BASE], [YARD_X + VIEW_W, -SIDE, 0], [YARD_X + VIEW_W, DEPTH + APRON, -BASE],
+  [-SIDE - EAVE, DEPTH, 2 * STOREY + roofZ(-SIDE - EAVE)], [HW / 2, -SIDE, 2 * STOREY + RIDGE],
+  [CHIMNEY.x, CHIMNEY.y, 2 * STOREY + roofZ(CHIMNEY.x + CHIMNEY.w) + 200],
+].map((p) => project(...p));
+const VIEW = { x: Math.min(...FRAME.map((p) => p[0])) - SIGN_W, y: Math.min(...FRAME.map((p) => p[1])) - 30 };
+VIEW.w = Math.ceil(Math.max(...FRAME.map((p) => p[0])) + 30 - VIEW.x);
+VIEW.h = Math.ceil(Math.max(...FRAME.map((p) => p[1])) + 20 - VIEW.y);
 
 // ---------- primitives (all in a room's own coordinates) ----------
 
@@ -126,7 +157,7 @@ ${diningTable(items.find((it) => it.cat === 'tablecloths'), wood)}`;
   },
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
   // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
-  landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
+  landing: (s) => `${flat(`<rect width="150" height="${DEPTH}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   attic: (s) => upright(20, cutout(s, 'gable', [0, 60, 400, 472], ['art-attic', 'l-accents'])),
   // Bookcases stand against the back wall; the armchair and the lamp's side table stand out in the room.
@@ -136,7 +167,7 @@ ${upright(80, cutout(s, 'chair', [108, 300, 372, 528], ['l-throws'], ['art-bookn
   kidsroom: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 340], ['l-accents'], ['art-kidsroom-wall']))}
 ${block(296, 0, 0, 90, 34, 130, '#f3ece0')}${upright(34, cutout(s, 'shelf', [290, 336, 392, 472], [], ['art-kidsroom-shelf']))}
 ${upright(BUNK_DEPTH, cutout(s, 'bunks', [0, 136, 212, 476], ['l-bunkbedding'], ['art-kidsroom-bunks']))}
-${upright(SEEN - 60, cutout(s, 'train', [130, 500, 372, 600], ['l-toytrains']), TRAIN_FOOT)}`,
+${upright(DEPTH - 60, cutout(s, 'train', [130, 500, 372, 600], ['l-toytrains']), TRAIN_FOOT)}`,
   craftroom: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 340], ['l-craftline', 'l-paperrolls', 'l-accents'], ['art-craftroom-wall']))}
 ${upright(CRAFT_TABLE_DEPTH, cutout(s, 'table', [76, 384, 324, 526], [], ['art-craftroom-table']), CRAFT_FOOT)}`,
   // The desk stands against the back wall; its chair out in the room.
@@ -153,10 +184,10 @@ ${block(126, 0, 20, 168, 50, 106, room.furniture.powder.color)}${block(118, 0, 1
 
 /** Where something standing in a scene sits in its room: [depth, height]. */
 function restingPlace(scene, x, y) {
-  if (scene.id === 'porch') return y < 484 ? [18, STOOP_H] : [40 + ((y - 492) / 116) * (SEEN - 40), 0]; // doorstep, lawn
+  if (scene.id === 'porch') return y < 484 ? [18, STOOP_H] : [40 + ((y - 492) / 116) * (DEPTH - 40), 0]; // doorstep, lawn
   if (scene.id === 'dining' && y >= 440 && y <= 490) return [138 + ((y - 448) / 36) * 92, 88]; // table top
   if (scene.id === 'bedroom' && y < 540) return [44, BEDROOM_FOOT - y]; // bed and nightstands, on the room's cutout
-  if (y >= 484) return [Math.min(SEEN, 130 + ((y - 484) / 124) * (SEEN - 130)), 0]; // floor
+  if (y >= 484) return [Math.min(DEPTH, 130 + ((y - 484) / 124) * (DEPTH - 130)), 0]; // floor
   const z = WALL_FOOT - y;
   switch (scene.id) {
     case 'stairs': return [52, z];
@@ -188,48 +219,103 @@ function standingItems(scene, items, artOf) {
 
 // ---------- rooms ----------
 
-function roomArt(scene, room, items, artOf, current) {
-  const cell = CELLS[scene.id];
-  const [col, row] = cell;
-  const level = scene.floor ?? 0;
-  // Nothing stands in front of an upstairs room, so its floor ends where a ground floor room's is hidden.
-  const depth = level ? SEEN : row === ROWS - 1 ? FRONT_DEPTH : DEPTH;
+/** A wall running from the back of a room to its open front: trim on its front edge, `face` on its right. */
+const sideWall = (x, w, h, face) => block(x, 0, 0, w, DEPTH, h, CAP, { top: CAP, side: face });
+
+function roomArt(scene, room, items, artOf) {
   const wall = room.wall.color;
   const floor = room.floor[scene.id];
   const rug = room.rug[scene.id];
-  const outer = col === 0 ? block(-14, -14, 0, 14, depth + 14, WALL, CAP, { top: CAP, side: shade(wall, -0.3) }) : '';
-  const divider = col === 0 ? '' : block(-6, 0, 0, 12, depth, 30, shade(CAP, -0.12), { top: CAP });
-  const seen = Math.min(depth, SEEN);
-  const slab = level ? block(-14, -14, -SLAB, VIEW_W + 14, depth + 14, SLAB, '#d9e4ee', { top: CAP }) : '';
-  return `<g transform="translate(${originOf(cell, level).join(' ')})"><g class="map-art">
-${slab}${outer}${flat(surface(optionOf(ROOM_PART.floor, floor), floor.color, floor.accent, `map-floor-${scene.id}`, 0, 0, VIEW_W, depth))}
-${flat(`<g transform="translate(200 ${SEEN * 0.66}) scale(.95 2.2)">${optionOf(ROOM_PART.rug, rug).draw(rug.color, rug.accent)}</g>`)}
-${block(0, -14, 0, VIEW_W, 14, WALL, wall, { top: CAP, side: CAP })}${upright(0, cutout(scene, 'back', [0, 60, 400, 470], ['room-wall', 'art-windows', 'room-floor', 'room-windows']))}${divider}
-${highlight(current, seen)}
-${FURNITURE[scene.id](scene, room, items)}${standingItems(scene, items, artOf)}</g>
-${hitArea(scene.id, seen)}</g>`;
+  const inner = shade(wall, -0.14);
+  const attic = scene.id === 'attic';
+  // The first room on a storey has the house's outer wall on its left, drawn with the storey.
+  const left = attic ? sideWall(-PARTITION, PARTITION, ceilingAt(scene, 0), inner) : COLS[scene.id] ? sideWall(-PARTITION / 2, PARTITION, CEIL, inner) : '';
+  const right = attic ? sideWall(VIEW_W, PARTITION, ceilingAt(scene, VIEW_W), CAP) : '';
+  return `<g transform="translate(${project(...cornerOf(scene)).join(' ')})"><g class="map-art">
+${flat(surface(optionOf(ROOM_PART.floor, floor), floor.color, floor.accent, `map-floor-${scene.id}`, 0, 0, VIEW_W, DEPTH))}
+${flat(`<g transform="translate(200 ${DEPTH * 0.66}) scale(.95 2.2)">${optionOf(ROOM_PART.rug, rug).draw(rug.color, rug.accent)}</g>`)}
+${block(0, -SIDE, 0, VIEW_W, SIDE, WALL, wall, { top: CAP, side: CAP })}${upright(0, cutout(scene, 'back', [0, 60, 400, 470], ['room-wall', 'art-windows', 'room-floor', 'room-windows']))}${left}
+${FURNITURE[scene.id](scene, room, items)}${standingItems(scene, items, artOf)}${right}</g>
+${hitArea(scene)}</g>`;
 }
 
-/** The yard out front: the house front (live from the front door scene) behind a snowy lawn and its path. */
-function yardArt(scene, room, items, artOf, current) {
+/** The yard beside the house: the house front (live from the front door scene) behind a snowy lawn and its path. */
+function yardArt(scene, room, items, artOf) {
   const { landing, step } = PORCH;
-  const seen = Math.min(FRONT_DEPTH, SEEN);
   const stoop = block(landing.x0, 0, 0, landing.x1 - landing.x0, 36, STOOP_H, '#bdb6aa');
   const stair = block(step.x0, 36, 0, step.x1 - step.x0, 22, STEP_H, '#b3ada3');
-  return `<g transform="translate(${originOf(CELLS[scene.id]).join(' ')})"><g class="map-art">
-${poly([[0, 0], [VIEW_W, 0], [VIEW_W, FRONT_DEPTH], [0, FRONT_DEPTH]], '#eef4fb')}${poly([[150, 58], [250, 58], [282, FRONT_DEPTH], [118, FRONT_DEPTH]], '#c8cfd6')}
-${block(0, -14, 0, VIEW_W, 14, WALL, room.siding.color, { top: '#f4f8fc', side: room.siding.accent })}${upright(0, cutout(scene, 'front', [0, 60, 400, PORCH.ground], ['art-porch', 'room-porch', 'l-outdoor']))}
-${stoop}${stair}${highlight(current, seen)}${standingItems(scene, items, artOf)}</g>
-${hitArea(scene.id, seen)}</g>`;
+  return `<g transform="translate(${project(...cornerOf(scene)).join(' ')})"><g class="map-art">
+${poly([[0, 0], [VIEW_W, 0], [VIEW_W, DEPTH], [0, DEPTH]], '#eef4fb')}${poly([[150, 58], [250, 58], [282, DEPTH], [118, DEPTH]], '#c8cfd6')}
+${block(0, -SIDE, 0, VIEW_W, SIDE, WALL, room.siding.color, { top: SNOW, side: room.siding.accent })}${upright(0, cutout(scene, 'front', [0, 60, 400, PORCH.ground], ['art-porch', 'room-porch', 'l-outdoor']))}
+${stoop}${stair}${standingItems(scene, items, artOf)}</g>
+${hitArea(scene)}</g>`;
 }
 
-/** The current room's floor outline. */
-const highlight = (current, seen) =>
-  current ? poly([[0, 0], [VIEW_W, 0], [VIEW_W, seen], [0, seen]], 'none', ' stroke="#ffd766" stroke-width="10" stroke-linejoin="round"') : '';
+/** The outline of a room's open front, in its own coordinates; the yard's is its lawn. */
+function outline(scene) {
+  if (scene.outdoor) return [[0, 0], [VIEW_W, 0], [VIEW_W, DEPTH], [0, DEPTH]];
+  const top = [[VIEW_W, DEPTH, ceilingAt(scene, VIEW_W)], ...(scene.id === 'attic' ? [[VIEW_W / 2, DEPTH, RIDGE]] : []), [0, DEPTH, ceilingAt(scene, 0)]];
+  return [[0, DEPTH], [VIEW_W, DEPTH], ...top];
+}
 
-/** What a tap on a room hits: its back wall and the visible floor. */
-const hitArea = (id, seen) =>
-  `<path class="map-hit" data-room="${id}" d="M${[[0, 0, WALL], [VIEW_W, 0, WALL], [VIEW_W, 0], [VIEW_W, seen], [0, seen], [0, 0]].map((p) => project(...p).join(' ')).join('L')}Z"/>`;
+/** What a tap on a room hits: its floor, back wall and the inside of its left wall. */
+function hitArea(scene) {
+  const top = scene.outdoor ? WALL : ceilingAt(scene, 0);
+  const pts = [[0, DEPTH], [VIEW_W, DEPTH], [VIEW_W, 0], [VIEW_W, 0, WALL], [0, 0, WALL], [0, DEPTH, top]];
+  return `<path class="map-hit" data-room="${scene.id}" d="M${pts.map((p) => project(...p).join(' ')).join('L')}Z"/>`;
+}
+
+/** A gold frame around the room you are in, drawn over everything so neighbouring walls don't hide it. */
+function highlight(scene) {
+  const d = `M${outline(scene).map((p) => project(...p).join(' ')).join('L')}Z`;
+  return `<g transform="translate(${project(...cornerOf(scene)).join(' ')})" class="map-art" fill="none" stroke-linejoin="round">
+<path d="${d}" stroke="#fff3c4" stroke-opacity=".45" stroke-width="34"/><path d="${d}" stroke="#ffd766" stroke-width="14"/></g>`;
+}
+
+// ---------- the house ----------
+
+/** One storey: the floor it stands on, its outer walls and, between them, its rooms. */
+function storey(level, room, rooms) {
+  const at = `<g class="map-art" transform="translate(${project(0, 0, level * STOREY).join(' ')})">`;
+  const siding = shade(room.siding.color, -0.12);
+  const slab = level ? block(-SIDE, -SIDE, -SLAB, HW + 2 * SIDE, DEPTH + SIDE, SLAB, CAP, { top: CAP, side: siding }) : '';
+  const outerLeft = block(-SIDE, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: shade(room.wall.color, -0.14) });
+  const outerRight = block(HW, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: siding });
+  return `${at}${slab}${outerLeft}</g>${rooms}${at}${outerRight}</g>`;
+}
+
+/** The roof over the top storey: two shingled slopes, a chimney over the mantel, and gable ends open where the attic is. */
+function roofArt(room) {
+  const { color, accent } = room.siding;
+  const xl = -SIDE - EAVE;
+  const xr = HW + SIDE + EAVE;
+  const xm = HW / 2;
+  const back = -SIDE - EAVE;
+  const slope = (x0, x1, fill) => poly([[x0, back, roofZ(x0)], [x1, back, roofZ(x1)], [x1, DEPTH, roofZ(x1)], [x0, DEPTH, roofZ(x0)]], fill);
+  const courses = [];
+  for (let x = xl + 70; x < xr - 30; x += 70) if (Math.abs(x - xm) > 30) courses.push([x, roofZ(x)]);
+  const shingles = `<path d="${courses.map(([x, z]) => `M${project(x, back, z).join(' ')}L${project(x, DEPTH, z).join(' ')}`).join('')}" stroke="${shade(ROOF, -0.3)}" stroke-width="5"/>`;
+  const ridge = `<path d="M${project(xm, back, RIDGE).join(' ')}L${project(xm, DEPTH, RIDGE).join(' ')}" stroke="${SNOW}" stroke-width="22" stroke-linecap="round"/>`;
+  // The chimney's front and right faces end where they meet the slope.
+  const { x, y, w, d } = CHIMNEY;
+  const top = roofZ(x + w) + 200;
+  const brick = '#9c4a3a';
+  const chimney = `${poly([[x, y + d, roofZ(x)], [x + w, y + d, roofZ(x + w)], [x + w, y + d, top], [x, y + d, top]], brick)}
+${poly([[x + w, y, roofZ(x + w)], [x + w, y + d, roofZ(x + w)], [x + w, y + d, top], [x + w, y, top]], shade(brick, -0.22))}
+${block(x - 8, y - 8, top, w + 16, d + 16, 22, SNOW, { top: SNOW, side: '#d9e4ee' })}`;
+  // Gable ends in the front plane (x along it, -z up), either side of the attic.
+  const a0 = ATTIC_X - PARTITION;
+  const a1 = ATTIC_X + VIEW_W + PARTITION;
+  const ends = [[[-SIDE, 0], [a0, 0], [a0, -roofZ(a0)], [-SIDE, -roofZ(-SIDE)]], [[a1, 0], [HW + SIDE, 0], [HW + SIDE, -roofZ(HW + SIDE)], [a1, -roofZ(a1)]]];
+  const porthole = (cx) => `<circle cx="${cx}" cy="${-roofZ(cx) * 0.45}" r="54" fill="${accent}"/><circle cx="${cx}" cy="${-roofZ(cx) * 0.45}" r="42" fill="#f3b45c"/>
+<path d="M${cx - 42} ${-roofZ(cx) * 0.45}h84M${cx} ${-roofZ(cx) * 0.45 - 42}v84" stroke="${accent}" stroke-width="8"/>`;
+  const gables = upright(DEPTH, `<clipPath id="map-gables">${ends.map((e) => `<path d="M${e.join('L')}Z"/>`).join('')}</clipPath>
+<g clip-path="url(#map-gables)">${surface(optionOf(ROOM_PART.siding, room.siding), color, accent, 'map-gable-siding', -SIDE, -RIDGE, HW + 2 * SIDE, RIDGE)}</g>
+${porthole(600)}${porthole(HW - 600)}`, 0);
+  const fascia = `<path d="M${[[xl, DEPTH, roofZ(xl)], [xm, DEPTH, RIDGE], [xr, DEPTH, roofZ(xr)]].map((p) => project(...p).join(' ')).join('L')}" fill="none" stroke="${accent}" stroke-width="18" stroke-linejoin="round"/>`;
+  return `<g class="map-art" transform="translate(${project(0, 0, 2 * STOREY).join(' ')})">
+${slope(xl, xm, shade(ROOF, -0.18))}${slope(xm, xr, ROOF)}${shingles}${ridge}${chimney}${gables}${fascia}</g>`;
+}
 
 // ---------- the map ----------
 
@@ -238,20 +324,36 @@ const hitArea = (id, seen) =>
  * and draw `layer`; `artOf` draws one around its own origin.
  */
 export function mapMarkup(room, items, artOf, currentId) {
-  const parts = SCENES.map((s) => ({
-    cell: CELLS[s.id],
-    level: s.floor ?? 0,
-    art: () => (s.outdoor ? yardArt : roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId),
-  })).sort((a, b) => a.level - b.level || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
+  const art = (s) => (s.outdoor ? yardArt : roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf);
+  const rooms = (level) => SCENES.filter((s) => !s.outdoor && levelOf(s) === level).sort((a, b) => COLS[a.id] - COLS[b.id]).map(art).join('');
+  const topFloor = block(-SIDE, -SIDE, -SLAB, HW + 2 * SIDE, DEPTH + SIDE, SLAB, CAP, { top: CAP, side: shade(room.siding.color, -0.12) });
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
-${block(-14, -14, -BASE, 2 * VIEW_W + 14, TOTAL_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}${parts.map((p) => p.art()).join('')}</svg>`;
+${block(-SIDE, -SIDE, -BASE, YARD_X + VIEW_W + SIDE, DEPTH + SIDE + APRON, BASE, '#d9e4ee', { top: '#eef4fb' })}
+${storey(0, room, rooms(0))}${SCENES.filter((s) => s.outdoor).map(art).join('')}${storey(1, room, rooms(1))}
+<g class="map-art" transform="translate(${project(0, 0, 2 * STOREY).join(' ')})">${topFloor}</g>${rooms(2)}${roofArt(room)}
+${highlight(SCENE[currentId])}</svg>`;
 }
 
-/** Where a room's label goes, as percentages of the map: over the front of its visible floor. */
-export function labelSpot(sceneId) {
-  const [ox, oy] = originOf(CELLS[sceneId], SCENES.find((s) => s.id === sceneId).floor ?? 0);
-  const [x, y] = project(VIEW_W / 2, SEEN);
-  return { left: r1(((ox + x - VIEW.x) / VIEW.w) * 100), top: r1(((oy + y - VIEW.y) / VIEW.h) * 100) };
+/** Where a point of the house lands, as percentages of the map. */
+function spot([x, y, z]) {
+  const [px, py] = project(x, y, z);
+  return `left:${r1(((px - VIEW.x) / VIEW.w) * 100)}%;top:${r1(((py - VIEW.y) / VIEW.h) * 100)}%`;
+}
+
+/**
+ * The buttons laid over the map: a sign by each storey and a label on the front of each room's floor, with a
+ * picture, the room's name and how many decorations `counts` it holds.
+ */
+export function mapLabels(currentId, counts) {
+  const signs = FLOOR_NAMES.map((name, level) => `<span class="map-floor" style="${spot([-SIDE - 40, DEPTH, level * STOREY + CEIL / 2])}">${name}</span>`);
+  const labels = SCENES.map((s) => {
+    const [x, y, z] = cornerOf(s);
+    const here = s.id === currentId;
+    const n = counts[s.id] ?? 0;
+    const count = n ? `<small aria-label="${n} decoration${n === 1 ? '' : 's'}">${n}</small>` : '';
+    return `<button class="map-label${here ? ' on' : ''}" data-room="${s.id}"${here ? ' aria-current="location"' : ''} style="${spot([x + VIEW_W / 2, y + DEPTH, z])}"><span class="map-icon" aria-hidden="true">${ICONS[s.id]}</span>${s.name}${count}</button>`;
+  });
+  return signs.join('') + labels.join('');
 }
 
 export const MAP_ASPECT = VIEW.w / VIEW.h;
