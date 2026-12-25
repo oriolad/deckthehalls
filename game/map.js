@@ -1,12 +1,12 @@
 // The house map: a dollhouse with its front taken off, seen straight on from a little above. Each storey is one row of
 // rooms in the order the camera pans through them, so left and right on the map are left and right in the house.
-// The upstairs sits right on top of the downstairs, the attic inside the roof, and the front door's yard beside
-// the house. Walls and furniture fronts reuse the live scene artwork (through <use>), so the map always shows the
-// current colors and decorations. Rooms are laid out in scene units: x along the back wall, y from the back wall
-// towards the viewer, z up.
+// The upstairs sits right on top of the downstairs, the attic inside the roof, and the front door and snowman yard
+// under the upstairs' far end. Walls and furniture fronts reuse the live scene artwork (through <use>), so the map
+// always shows the current colors and decorations. Rooms are laid out in scene units: x along the back wall, y from
+// the back wall towards the viewer, z up.
 import { shade, tone } from './items.js';
 import { ROOM_PART, optionOf, surface } from './room.js';
-import { PORCH, SCENES, VIEW_W } from './scene.js';
+import { BACKYARD, PORCH, SCENES, SNOWMAN, VIEW_W } from './scene.js';
 
 const EX = [1, 0];
 const EY = [0, 0.4];
@@ -29,14 +29,15 @@ const CAP = '#f3ead8';
 const SNOW = '#f4f8fc';
 const ROOF = '#4d5d76';
 
-// Each room's place along its storey. The front door's yard is beside the house, past the powder room; the attic
-// is in the middle of the roof.
+// Each room's place along its storey, in the order the camera pans. Downstairs, past the powder room, the front
+// door's porch and the snowman yard sit open-air under the cat room and kids' bath; the attic is in the middle
+// of the roof.
 const COLS = {
-  tree: 0, mantel: 1, stairs: 2, kitchen: 3, dining: 4, photo: 5, powder: 6, porch: 7,
-  landing: 0, bedroom: 1, closet: 2, booknook: 3, kidsroom: 4, craftroom: 5, study: 6, attic: 3,
+  tree: 0, mantel: 1, stairs: 2, kitchen: 3, dining: 4, photo: 5, powder: 6, porch: 7, backyard: 8,
+  landing: 0, bedroom: 1, closet: 2, booknook: 3, kidsroom: 4, craftroom: 5, study: 6, catroom: 7, kidsbath: 8, attic: 4,
 };
-const HW = 7 * VIEW_W; // the house's width inside its outer walls
-const YARD_X = HW + SIDE;
+const HW = 9 * VIEW_W; // the house's width inside its outer walls
+const GROUND_W = COLS.porch * VIEW_W; // the downstairs rooms' width; the porch and snowman yard are open-air past it
 const ATTIC_X = COLS.attic * VIEW_W;
 // The roof is a gable whose ridge runs front to back over the attic, high enough over the attic's walls that its
 // front edge hides none of the attic's back wall, sloping down to EAVE_Z over the outer walls.
@@ -49,7 +50,8 @@ const CHIMNEY = { x: 540, y: 60, w: 76, d: 76 }; // over the mantel
 
 const ICONS = {
   tree: '🎄', mantel: '🔥', stairs: '🪜', kitchen: '🍪', dining: '🍽️', photo: '📸', powder: '🧼', porch: '🚪',
-  landing: '🪴', bedroom: '🛏️', closet: '👗', booknook: '📚', kidsroom: '🧸', craftroom: '🎁', study: '✏️', attic: '📦',
+  backyard: '⛄', landing: '🪴', bedroom: '🛏️', closet: '👗', booknook: '📚', kidsroom: '🧸', craftroom: '🎁', study: '✏️',
+  catroom: '🐱', kidsbath: '🛁', attic: '📦',
 };
 const FLOOR_NAMES = ['Downstairs', 'Upstairs'];
 
@@ -66,13 +68,19 @@ const CRAFT_FOOT = 522; // scene y where the wrapping room's worktable meets the
 const CRAFT_TABLE_DEPTH = 120;
 const DESK_Y = 376; // scene y of the study desk's top
 const CHAIR_FOOT = 542; // scene y where the study chair's casters meet the floor
+const VANITY_Y = 372; // scene y of the cat room's grooming vanity top
+const TUB_RIM = 396; // scene y of the kids' bath tub's rim
+const TUB_FOOT = 500; // scene y where the tub's feet meet the floor
+const TUB_DEPTH = 40; // how far the tub stands in front of the back wall
+const LAWN_BACK = BACKYARD.ground + 20; // scene y of the front of the snowman yard's fence
+const SNOW_FOOT = SNOWMAN.y + SNOWMAN.foot; // scene y where the snowman meets the snow
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
 const levelOf = (s) => s.floor ?? 0;
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 /** A room's corner where its back wall meets its floor on the left, in house coordinates. */
-const cornerOf = (s) => [s.outdoor ? YARD_X : COLS[s.id] * VIEW_W, 0, levelOf(s) * STOREY];
+const cornerOf = (s) => [COLS[s.id] * VIEW_W, 0, levelOf(s) * STOREY];
 /** How high a room's ceiling is `x` along it: the attic's follows the roof. */
 const ceilingAt = (s, x) => (s.id === 'attic' ? roofZ(ATTIC_X + x) : CEIL);
 
@@ -80,7 +88,7 @@ const ceilingAt = (s, x) => (s.id === 'attic' ? roofZ(ATTIC_X + x) : CEIL);
 // floor signs.
 const SIGN_W = 330;
 const FRAME = [
-  [-SIDE, -SIDE, -BASE], [-SIDE, DEPTH + APRON, -BASE], [YARD_X + VIEW_W, -SIDE, 0], [YARD_X + VIEW_W, DEPTH + APRON, -BASE],
+  [-SIDE, -SIDE, -BASE], [-SIDE, DEPTH + APRON, -BASE], [HW + SIDE, -SIDE, 0], [HW + SIDE, DEPTH + APRON, -BASE],
   [-SIDE - EAVE, DEPTH, 2 * STOREY + roofZ(-SIDE - EAVE)], [HW / 2, -SIDE, 2 * STOREY + RIDGE],
   [CHIMNEY.x, CHIMNEY.y, 2 * STOREY + roofZ(CHIMNEY.x + CHIMNEY.w) + 200],
 ].map((p) => project(...p));
@@ -174,6 +182,16 @@ ${upright(CRAFT_TABLE_DEPTH, cutout(s, 'table', [76, 384, 324, 526], [], ['art-c
   study: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 372], ['l-corkboard', 'l-accents'], ['art-study-wall']))}
 ${block(66, 0, 0, 268, 44, WALL_FOOT - DESK_Y, '#5a3620', { top: '#6b4226' })}${upright(44, cutout(s, 'desk', [60, 296, 340, 474], [], ['art-study-desk']))}
 ${upright(110, cutout(s, 'chair', [136, 396, 264, 548], ['l-chaircovers'], ['art-study-chair']), CHAIR_FOOT)}`,
+  // The cat tree stands in the left corner, the vanity against the back wall under its mirror.
+  catroom: (s, room) => {
+    const wood = room.furniture.catroom.color;
+    return `${upright(0, cutout(s, 'wall', [0, 30, 400, 470], ['room-catname', 'l-accents'], ['art-catroom-wall']))}
+${block(12, 0, 0, 154, 36, 14, wood)}${upright(20, cutout(s, 'tree', [0, 170, 172, 476], [], ['art-catroom-tree']))}
+${block(262, 0, 0, 124, 30, WALL_FOOT - VANITY_Y, wood)}${upright(30, cutout(s, 'vanity', [252, 330, 392, 476], [], ['art-catroom-vanity']))}`;
+  },
+  // The tub stands out from the back wall under the window; towels hang on the wall's peg rail.
+  kidsbath: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 470], ['l-bathtowels', 'l-accents'], ['art-kidsbath-wall']))}
+${upright(TUB_DEPTH, cutout(s, 'tub', [70, 190, 330, 506], ['l-bubblebath'], ['art-kidsbath-tub']), TUB_FOOT)}`,
   closet: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, room.furniture.closet.color)}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
@@ -182,9 +200,13 @@ ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-pow
 ${block(126, 0, 20, 168, 50, 106, room.furniture.powder.color)}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
 };
 
+/** How far in front of the snowman yard's fence something standing on its snow at scene y is. */
+const lawnDepth = (y) => 20 + ((y - LAWN_BACK) / (608 - LAWN_BACK)) * (DEPTH - 20);
+
 /** Where something standing in a scene sits in its room: [depth, height]. */
 function restingPlace(scene, x, y) {
   if (scene.id === 'porch') return y < 484 ? [18, STOOP_H] : [40 + ((y - 492) / 116) * (DEPTH - 40), 0]; // doorstep, lawn
+  if (scene.id === 'backyard') return [lawnDepth(y), 0];
   if (scene.id === 'dining' && y >= 440 && y <= 490) return [138 + ((y - 448) / 36) * 92, 88]; // table top
   if (scene.id === 'bedroom' && y < 540) return [44, BEDROOM_FOOT - y]; // bed and nightstands, on the room's cutout
   if (y >= 484) return [Math.min(DEPTH, 130 + ((y - 484) / 124) * (DEPTH - 130)), 0]; // floor
@@ -200,8 +222,10 @@ function restingPlace(scene, x, y) {
       return y === 340 ? [38, 140] : [10, z];
     case 'closet': return y === 350 ? [15, 120] : [10, z]; // dresser top, or a wardrobe shelf
     case 'kidsroom': return x < 210 ? [BUNK_DEPTH, z] : [y === 212 ? 4 : 30, z]; // a bunk, the window sill or the toy shelf
-    case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or a shelf or sill
+    case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or the shelf, paper rack or sill
     case 'study': return y === DESK_Y ? [30, z] : [6, z]; // desk, or a wall shelf or the sill
+    case 'catroom': return x < 170 ? [20, z] : x < 250 ? [4, z] : [30, z]; // the cat tree, the window sill or the vanity
+    case 'kidsbath': return y === TUB_RIM ? [TUB_DEPTH + 4, TUB_FOOT - y] : [6, z]; // tub rim, or the wall shelf or the sill
     case 'attic': return [20, z]; // trunk lid or the top box
     default: return [60, z];
   }
@@ -239,7 +263,7 @@ ${FURNITURE[scene.id](scene, room, items)}${standingItems(scene, items, artOf)}$
 ${hitArea(scene)}</g>`;
 }
 
-/** The yard beside the house: the house front (live from the front door scene) behind a snowy lawn and its path. */
+/** The porch: the house front (live from the front door scene) behind a snowy lawn and its path. */
 function yardArt(scene, room, items, artOf) {
   const { landing, step } = PORCH;
   const stoop = block(landing.x0, 0, 0, landing.x1 - landing.x0, 36, STOOP_H, '#bdb6aa');
@@ -251,7 +275,21 @@ ${stoop}${stair}${standingItems(scene, items, artOf)}</g>
 ${hitArea(scene)}</g>`;
 }
 
-/** The outline of a room's open front, in its own coordinates; the yard's is its lawn. */
+/** The snowman yard: its fence and pines (live from the scene) behind a snowy lawn, with the dressed snowman out on it. */
+function snowYardArt(scene, room, items, artOf) {
+  const behind = items.filter((it) => it.y < SNOW_FOOT);
+  return `<g transform="translate(${project(...cornerOf(scene)).join(' ')})"><g class="map-art">
+${poly([[0, 0], [VIEW_W, 0], [VIEW_W, DEPTH], [0, DEPTH]], '#eef4fb')}
+${upright(0, cutout(scene, 'fence', [0, 230, 400, BACKYARD.ground + 12], ['room-backyard'], ['art-backyard-pines']), BACKYARD.ground)}
+${standingItems(scene, behind, artOf)}${upright(lawnDepth(SNOW_FOOT), cutout(scene, 'snowman', [40, 150, 360, SNOW_FOOT + 22], ['art-snowman', 'l-snowarms', 'l-snowbuttons', 'l-snoweyes', 'l-snownoses', 'l-snowscarves', 'l-snowhats']), SNOW_FOOT)}
+${standingItems(scene, items.filter((it) => !behind.includes(it)), artOf)}</g>
+${hitArea(scene)}</g>`;
+}
+
+/** How each outdoor scene is drawn (rooms are drawn by `roomArt`). */
+const OUTSIDE = { porch: yardArt, backyard: snowYardArt };
+
+/** The outline of a room's open front, in its own coordinates; an outdoor scene's is its lawn. */
 function outline(scene) {
   if (scene.outdoor) return [[0, 0], [VIEW_W, 0], [VIEW_W, DEPTH], [0, DEPTH]];
   const top = [[VIEW_W, DEPTH, ceilingAt(scene, VIEW_W)], ...(scene.id === 'attic' ? [[VIEW_W / 2, DEPTH, RIDGE]] : []), [0, DEPTH, ceilingAt(scene, 0)]];
@@ -274,13 +312,13 @@ function highlight(scene) {
 
 // ---------- the house ----------
 
-/** One storey: the floor it stands on, its outer walls and, between them, its rooms. */
-function storey(level, room, rooms) {
+/** One storey `width` wide: the floor it stands on, its outer walls and, between them, its rooms. */
+function storey(level, width, room, rooms) {
   const at = `<g class="map-art" transform="translate(${project(0, 0, level * STOREY).join(' ')})">`;
   const siding = shade(room.siding.color, -0.12);
   const slab = level ? block(-SIDE, -SIDE, -SLAB, HW + 2 * SIDE, DEPTH + SIDE, SLAB, CAP, { top: CAP, side: siding }) : '';
   const outerLeft = block(-SIDE, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: shade(room.wall.color, -0.14) });
-  const outerRight = block(HW, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: siding });
+  const outerRight = block(width, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: siding });
   return `${at}${slab}${outerLeft}</g>${rooms}${at}${outerRight}</g>`;
 }
 
@@ -324,12 +362,15 @@ ${slope(xl, xm, shade(ROOF, -0.18))}${slope(xm, xr, ROOF)}${shingles}${ridge}${c
  * and draw `layer`; `artOf` draws one around its own origin.
  */
 export function mapMarkup(room, items, artOf, currentId) {
-  const art = (s) => (s.outdoor ? yardArt : roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf);
+  const art = (s) => (OUTSIDE[s.id] ?? roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf);
   const rooms = (level) => SCENES.filter((s) => !s.outdoor && levelOf(s) === level).sort((a, b) => COLS[a.id] - COLS[b.id]).map(art).join('');
+  const outside = SCENES.filter((s) => s.outdoor).sort((a, b) => COLS[a.id] - COLS[b.id]).map(art).join('');
   const topFloor = block(-SIDE, -SIDE, -SLAB, HW + 2 * SIDE, DEPTH + SIDE, SLAB, CAP, { top: CAP, side: shade(room.siding.color, -0.12) });
+  // Posts hold the upstairs up over the porch and the snowman yard.
+  const posts = [GROUND_W + VIEW_W, HW].map((x) => block(x - 12, DEPTH - 24, 0, 24, 24, CEIL, CAP, { top: CAP, side: shade(CAP, -0.12) })).join('');
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
-${block(-SIDE, -SIDE, -BASE, YARD_X + VIEW_W + SIDE, DEPTH + SIDE + APRON, BASE, '#d9e4ee', { top: '#eef4fb' })}
-${storey(0, room, rooms(0))}${SCENES.filter((s) => s.outdoor).map(art).join('')}${storey(1, room, rooms(1))}
+<g class="map-art">${block(-SIDE, -SIDE, -BASE, HW + 2 * SIDE, DEPTH + SIDE + APRON, BASE, '#d9e4ee', { top: '#eef4fb' })}</g>
+${storey(0, GROUND_W, room, rooms(0))}${outside}<g class="map-art">${posts}</g>${storey(1, HW, room, rooms(1))}
 <g class="map-art" transform="translate(${project(0, 0, 2 * STOREY).join(' ')})">${topFloor}</g>${rooms(2)}${roofArt(room)}
 ${highlight(SCENE[currentId])}</svg>`;
 }

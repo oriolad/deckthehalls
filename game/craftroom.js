@@ -1,7 +1,7 @@
 // Wrapping room decorations: sets of wrapping paper loaded on the wall rack (origin: the middle of the rack's top
 // dowel, see RACK in scene.js), craft supplies (origin: bottom centre, standing on the worktable, the shelf under
-// the pegboard, the window sill or the floor) and handmade crafts hung to dry on the string line (origin: the point
-// on the string the clothespin grips).
+// the pegboard, the paper rack, the window sill or the floor) and handmade crafts hung to dry on the string line
+// (origin: the point on the string the clothespin grips).
 import { GOLD, MULTI, RAINBOW, bowShape, shade, snowflakeShape, standHit, starPoints } from './items.js';
 import { RACK, RACK_ART } from './scene.js';
 
@@ -41,7 +41,7 @@ const glint = (x, y, s, fill = '#fff') =>
 // ---------- wrapping paper (a roll on each of the rack's dowels, the bottom one unrolled down the wall) ----------
 
 const ROLL_HW = RACK.w / 2 - 16; // half the length of a roll, between the rack's wall plates
-const ROLL_R = 13;
+const ROLL_R = RACK.r;
 const CAP_RX = 3.6;
 const SHEET_END = 204; // where the unrolled sheet starts to curl
 const ROLL_DEFS = `<linearGradient id="craft-roll-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset=".2" stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>

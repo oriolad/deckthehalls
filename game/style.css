@@ -119,6 +119,31 @@ body.dragging .nav { opacity: 0; pointer-events: none; }
 .exit:focus-visible rect { stroke: #e8b931; stroke-width: 3; }
 body.dragging #exits { pointer-events: none; }
 
+/* ---------- grooming corner ---------- */
+
+.salon-card { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); padding: 16px 0 12px; overflow: hidden; }
+.salon-card h2 { padding: 0 48px; }
+#salon-view { display: block; flex: 0 1 auto; width: 100%; height: min(34dvh, 240px); min-height: 150px; margin: 4px 0 6px; touch-action: none; cursor: grab; }
+#salon-view .salon-cat { cursor: inherit; }
+.salon-seg, #salon-mode { background: #fbdbe7; }
+.salon-seg { display: flex; margin: 0 14px; }
+.salon-seg button { flex: 1; }
+#salon-pane { min-height: 0; overflow-y: auto; }
+#salon-tiles { display: flex; gap: 8px; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#salon-tiles::-webkit-scrollbar { display: none; }
+#salon-tiles .rtile svg { width: 54px; height: 54px; border-radius: 0; overflow: visible; }
+.salon-card .rtile.on { box-shadow: 0 0 0 3px #e0569b, 0 3px 10px rgba(80, 50, 20, .1); }
+.salon-card .sw.on { box-shadow: 0 0 0 3px #e0569b; }
+#salon-mode { margin-top: 6px; }
+#salon-name { padding: 10px 14px 0; }
+#salon-hint { min-height: 16px; margin: 6px 14px 0; font-size: 12px; font-weight: 700; color: #a0607e; }
+.groom-fx { transform-box: fill-box; transform-origin: center; animation: groom-fx 1s ease-out both; pointer-events: none; }
+@keyframes groom-fx {
+  0% { opacity: 0; transform: scale(.3); }
+  20% { opacity: 1; transform: translate(0, -4px) scale(1.15); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.7); }
+}
+
 /* ---------- the cat ---------- */
 
 #hearts { color: #ff8fb1; }
@@ -160,7 +185,14 @@ body.dragging #cat-bar { opacity: 0; pointer-events: none; }
 @keyframes munch { to { transform: translateY(1.6px) rotate(-4deg); } }
 .cat.pet .cat-head { animation: nuzzle .6s ease-in-out infinite alternate; }
 @keyframes nuzzle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-.heart-fx, .cat-bowl, .cat-treats { pointer-events: none; }
+/* Leaping, legs stretch out fore and aft and the tail streams behind; crouched to pounce, the rump wiggles. */
+.cat.leap .fore { transform: rotate(-38deg); }
+.cat.leap .hind { transform: rotate(34deg); }
+.cat.leap .cat-tail { animation: none; transform: rotate(-40deg); }
+.cat.crouch .cat-body { animation: wiggle .16s ease-in-out infinite alternate; }
+.cat.crouch .cat-tail { animation-duration: .35s; }
+@keyframes wiggle { from { transform: translateX(-.8px); } to { transform: translateX(.8px); } }
+.heart-fx, .cat-bowl, .cat-treats, .cat-toys { pointer-events: none; }
 .heart-fx path { transform-box: fill-box; transform-origin: center; animation: heart-rise 1.3s ease-out forwards; }
 @keyframes heart-rise {
   0% { opacity: 0; transform: translate(0, 0) scale(.3); }
@@ -234,9 +266,24 @@ body.painting #panel { background: #f3eeff; }
   animation: sway 3.2s ease-in-out infinite alternate;
 }
 @keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+/* The cat tree's pom-pom and the name tags swing from their strings. */
+.dangle, .name-tag { transform-box: fill-box; transform-origin: 50% 0; animation: swing 2.4s ease-in-out infinite alternate; }
+.name-tag { animation-duration: 3.2s; }
+@keyframes swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+/* Tappable spots drawn in the scenes, like the cat room's mirror. */
+.spot { cursor: pointer; outline: none; }
+.spot:focus-visible { stroke: #e8b931; stroke-width: 3; }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 
+/* Bubbles drift up out of the kids' bath and pop. */
+.bubble { opacity: .8; animation: bubble-rise linear infinite; }
+@keyframes bubble-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: .9; }
+  85% { opacity: .75; }
+  100% { transform: translate(var(--drift, 0px), -130px); opacity: 0; }
+}
 .flake { animation: fall linear infinite; }
 @keyframes fall {
   from { transform: translate(0, -10px); }
@@ -470,12 +517,16 @@ body.dragging #trash { display: flex; }
 .start-logo { width: 52px; height: 60px; margin: 0 auto; }
 .start-card h2 { margin: 2px 0 14px; font-size: 26px; }
 .start-card h3 { margin: 0 0 8px; font-size: 16px; }
-#start-home { display: flex; flex-direction: column; min-height: 0; }
+#start-home, #start-settings, #settings-saves { display: flex; flex-direction: column; min-height: 0; }
+#settings-btn svg { display: block; width: 20px; height: 20px; margin: auto; }
+.settings-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 2px solid #f1e3cc; }
+.settings-tabs .tab { flex: none; padding: 8px 16px; border-radius: 12px 12px 0 0; font-size: 14px; }
+#manage-hint { margin: 0 0 10px; }
 .start-big { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; font-size: 18px; }
 .start-big svg { width: 22px; height: 22px; }
 #saved-head { margin-top: 18px; text-align: left; color: #8a7462; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-#saved-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; touch-action: pan-y; }
-#saved-list li { display: flex; gap: 6px; }
+#saved-list, #manage-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; touch-action: pan-y; }
+#saved-list li, #manage-list li { display: flex; gap: 6px; }
 .save-open {
   flex: 1;
   display: flex;
@@ -499,7 +550,7 @@ body.dragging #trash { display: flex; }
 .save-del { flex: none; display: grid; place-items: center; width: 44px; border: 0; border-radius: 18px; background: #fbe0e0; color: #b3202e; }
 .save-del svg { width: 20px; height: 20px; }
 .name-row { display: flex; gap: 8px; align-items: center; }
-#game-name {
+#game-name, #cat-name {
   flex: 1;
   min-width: 0;
   height: 56px;
@@ -514,10 +565,11 @@ body.dragging #trash { display: flex; }
   user-select: text;
   -webkit-user-select: text;
 }
-#game-name:focus { outline: none; border-color: #1f7a45; }
-#dice { flex: none; width: 64px; height: 64px; padding: 4px; border: 0; background: none; }
-#dice svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 0 #8f1420); }
-#dice.roll svg { animation: roll .55s cubic-bezier(.3, 1.4, .5, 1); }
+#game-name:focus, #cat-name:focus { outline: none; border-color: #1f7a45; }
+#cat-name { text-transform: uppercase; letter-spacing: .12em; }
+.dice { flex: none; width: 64px; height: 64px; padding: 4px; border: 0; background: none; }
+.dice svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 0 #8f1420); }
+.dice.roll svg { animation: roll .55s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes roll { from { transform: rotate(-300deg) scale(.6); } }
 .start-hint { margin: 8px 0 0; font-size: 13px; color: #8a7462; }
 
