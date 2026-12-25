@@ -276,6 +276,14 @@ body.painting #panel { background: #f3eeff; }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 
+/* Bubbles drift up out of the kids' bath and pop. */
+.bubble { opacity: .8; animation: bubble-rise linear infinite; }
+@keyframes bubble-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: .9; }
+  85% { opacity: .75; }
+  100% { transform: translate(var(--drift, 0px), -130px); opacity: 0; }
+}
 .flake { animation: fall linear infinite; }
 @keyframes fall {
   from { transform: translate(0, -10px); }
@@ -509,12 +517,16 @@ body.dragging #trash { display: flex; }
 .start-logo { width: 52px; height: 60px; margin: 0 auto; }
 .start-card h2 { margin: 2px 0 14px; font-size: 26px; }
 .start-card h3 { margin: 0 0 8px; font-size: 16px; }
-#start-home { display: flex; flex-direction: column; min-height: 0; }
+#start-home, #start-settings, #settings-saves { display: flex; flex-direction: column; min-height: 0; }
+#settings-btn svg { display: block; width: 20px; height: 20px; margin: auto; }
+.settings-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 2px solid #f1e3cc; }
+.settings-tabs .tab { flex: none; padding: 8px 16px; border-radius: 12px 12px 0 0; font-size: 14px; }
+#manage-hint { margin: 0 0 10px; }
 .start-big { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; font-size: 18px; }
 .start-big svg { width: 22px; height: 22px; }
 #saved-head { margin-top: 18px; text-align: left; color: #8a7462; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-#saved-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; touch-action: pan-y; }
-#saved-list li { display: flex; gap: 6px; }
+#saved-list, #manage-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; touch-action: pan-y; }
+#saved-list li, #manage-list li { display: flex; gap: 6px; }
 .save-open {
   flex: 1;
   display: flex;

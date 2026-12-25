@@ -3,7 +3,7 @@ import { CATEGORIES, ITEMS } from './catalog.js';
 import { NAME_MAX, nameOf, normalizeCat } from './catlook.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
-import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { ROOM_PART, ROOM_PARTS, artMarkup, backyardMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import { createSalon } from './salon.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
@@ -17,6 +17,7 @@ import {
   PREVIEW_STAIRS_ART,
   PREVIEW_STEPS,
   PREVIEW_TABLE,
+  ROLL_RISE,
   SCENES,
   STEPS,
   TABLE,
@@ -26,6 +27,7 @@ import {
   garlandPoints,
   isOnFloor,
   nameSignMarkup,
+  onRackDowel,
   randomSpot,
   sceneAt,
   sceneMarkup,
@@ -44,23 +46,25 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, catfurniture: -24, cattoys: -12 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, bathtoys: -20, snowplay: -24, catfurniture: -24, cattoys: -12 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
 // Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
 // Layout 6 put the kids' room, wrapping room and study upstairs where the front door and attic were, and layout 7
-// the cat room beside the study: each time those two scenes' items move along with them.
-const LAYOUT = 7;
+// the kids' bath after them: those two scenes' items move along with them. Layout 8 put the cat room where the
+// kids' bath began: the kids' bath and every scene after it (front door, attic, snowman yard) moved one along.
+const LAYOUT = 8;
 const OLD_BEDROOM_X = 2800;
 const OLD_PORCH_X = 4400;
-/** Where the front door and attic scenes were in layouts 5 and 6. */
-const OUTSIDE_X = { 5: { porch: 4800, attic: 5600 }, 6: { porch: 6000, attic: 6800 } };
-/** An item saved in `layout` 5 or 6 past the upstairs rooms, moved along with the front door or attic scene it was placed in. */
-function movedOut(it, layout) {
-  const old = OUTSIDE_X[layout];
-  const id = it.x >= old.attic ? 'attic' : it.x >= old.porch ? 'porch' : null;
-  return id ? { ...it, x: it.x + SCENE[id].x - old[id] } : it;
+const LAYOUT5_X = { porch: 4800, attic: 5600 };
+const LAYOUT6_X = { porch: 6000, attic: 6800 };
+const LAYOUT7_X = { porch: 6400, attic: 7200 };
+const LAYOUT7_KIDSBATH_X = 5600;
+/** An item placed in the front door or attic scene when they stood at `from`, moved along with its scene to `to`. */
+function outerMoved(it, from, to) {
+  const id = it.x >= from.attic ? 'attic' : it.x >= from.porch ? 'porch' : null;
+  return id ? { ...it, x: it.x + to[id] - from[id] } : it;
 }
 const MOVES = [
   {
@@ -89,9 +93,10 @@ const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the fl
 const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
 const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
-const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf or the floor';
+const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf, the paper rack or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
 const CATROOM_HINT = 'Tap to add · drag onto the cat tree, the vanity or the floor';
+const KIDSBATH_HINT = 'Tap to add · drag onto the tub, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -162,12 +167,23 @@ const HINTS = {
   catfurniture: 'Tap to add · drag it anywhere on the floor',
   cattoys: CATROOM_HINT,
   'catroom.figures': CATROOM_HINT,
+  bubblebath: 'Tap a bubble bath to fill the tub',
+  bathtoys: KIDSBATH_HINT,
+  bathtowels: 'Tap a towel to hang it on the peg',
+  'kidsbath.figures': KIDSBATH_HINT,
   'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
   roofline: 'Tap to string lights along the roof',
   doordecor: 'Tap to dress the front door',
   doormats: 'Tap a mat to roll it out on the doorstep',
   bushes: PORCH_HINT,
   yard: PORCH_HINT,
+  snowhats: 'Tap a hat to top off the snowman',
+  snowscarves: 'Tap a scarf to keep the snowman cozy',
+  snownoses: 'Tap a nose to put it on the snowman',
+  snoweyes: 'Tap to give the snowman a face',
+  snowarms: 'Tap to give the snowman arms',
+  snowbuttons: 'Tap to button up the snowman',
+  snowplay: 'Tap to add · drag around the snowy yard',
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -198,7 +214,7 @@ const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
 const upBtn = $('#nav-up');
 const downBtn = $('#nav-down');
-const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
+const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch'), backyard: $('#room-backyard') };
 const roomUI = $('#roomui');
 const modePlay = $('#mode-play');
 const modePaint = $('#mode-paint');
@@ -208,7 +224,7 @@ const catBar = $('#cat-bar');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', catroom: 'catfurniture', porch: 'doordecor', attic: 'figures' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', catroom: 'catfurniture', kidsbath: 'bubblebath', porch: 'doordecor', backyard: 'snowhats', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -236,8 +252,10 @@ function load(saved) {
     items: saved.items
       .filter((it) => ITEMS[it.type])
       .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + SCENE.bedroom.x - OLD_BEDROOM_X } : it))
-      .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + OUTSIDE_X[5].porch - OLD_PORCH_X } : it))
-      .map((it) => (layout < LAYOUT ? movedOut(it, Math.max(layout, 5)) : it))
+      .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + LAYOUT5_X.porch - OLD_PORCH_X } : it))
+      .map((it) => (layout < 6 ? outerMoved(it, LAYOUT5_X, LAYOUT6_X) : it))
+      .map((it) => (layout < 7 ? outerMoved(it, LAYOUT6_X, LAYOUT7_X) : it))
+      .map((it) => (layout < 8 && it.x >= LAYOUT7_KIDSBATH_X ? { ...it, x: it.x + VIEW_W } : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
@@ -295,6 +313,8 @@ window.addEventListener('click', (e) => e.detail === 0 && e.target.closest('butt
 const catOf = (it) => ITEMS[it.type].cat;
 const layerAt = (cat, y, scene) => (isOnFloor(cat, y, scene) ? 'floor' : (CAT[cat].layer ?? cat));
 const layerOfItem = (it) => layerAt(catOf(it), it.y, sceneAt(it.x));
+/** How far an item is drawn above its spot: things standing on the paper rack sit on the rolls when paper is loaded. */
+const liftOf = (it) => (onRackDowel(it.x, it.y) && layerOfItem(it) === 'floor' && state.items.some((p) => catOf(p) === 'paperrolls') ? ROLL_RISE : 0);
 const isGarland = (cat) => CAT[cat].kind === 'garland';
 const isSlot = (cat) => !!CAT[cat].slot;
 const byUid = (uid) => state.items.find((it) => it.uid === uid);
@@ -353,8 +373,9 @@ function panTo(sceneId) {
   const to = SCENE[sceneId].x;
   // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
   const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
-  // Going in or out the front door steps through it: the room fades out sliding on, the other fades in.
-  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(from)].outdoor;
+  // Going in or out the front door steps through it, and the snowman yard is round the side of the house: the
+  // scene fades out sliding on, the other fades in.
+  const door = !climb && (SCENE[sceneId].outdoor || SCENE[sceneAt(from)].outdoor);
   // Trips across the house (from the map) take a little longer than a step next door.
   const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
   const t0 = performance.now();
@@ -447,7 +468,7 @@ function itemInner(it) {
 function itemTransform(it) {
   const cat = catOf(it);
   if (CAT[cat].kind) return ''; // garlands, runners, tablecloths and bookcase trims are drawn in world coordinates
-  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
+  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round((it.y - liftOf(it)) * 10) / 10})`;
   return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
 }
 
@@ -590,6 +611,7 @@ function renderRoom() {
   roomEls.windows.innerHTML = windowsMarkup(state.room.curtains, state.room.windowDecor);
   roomEls.chandeliers.innerHTML = chandeliersMarkup(state.room.chandelier);
   roomEls.porch.innerHTML = porchMarkup(state.room.door, state.room.siding);
+  roomEls.backyard.innerHTML = backyardMarkup(state.room.fence);
 }
 
 const roomPartsHere = () => ROOM_PARTS.filter((p) => !p.scenes || p.scenes.includes(state.scene));
@@ -1077,7 +1099,7 @@ mapView.style.setProperty('--aspect', MAP_ASPECT);
 function openMap() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  const items = state.items.map((it) => ({ ...it, scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
+  const items = state.items.map((it) => ({ ...it, y: it.y - liftOf(it), scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
   const labels = SCENES.map((s) => {
     const { left, top } = labelSpot(s.id);
     const here = s.id === state.scene;
@@ -1212,7 +1234,10 @@ $('#unbox-x').addEventListener('tap', closeUnbox);
 const startEl = $('#start');
 const startHome = $('#start-home');
 const startNew = $('#start-new');
+const startSettings = $('#start-settings');
+const settingsBtn = $('#settings-btn');
 const savedList = $('#saved-list');
+const manageList = $('#manage-list');
 const nameInput = $('#game-name');
 const diceBtn = $('#dice');
 const finePointer = matchMedia('(pointer: fine)');
@@ -1257,37 +1282,53 @@ function enterGame(id, saved) {
   kitty.enter(state.scene);
 }
 
+const saveName = (data) => esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
+
+/** A saved game's house, name and progress, as shown in the start menu and the settings. */
+function saveFace(id, data) {
+  const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
+  const when = playedWhen(data.played);
+  const now = id === gameId ? '<em>Playing now</em>' : '';
+  return `<span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+<span class="save-text"><b>${saveName(data)}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span>`;
+}
+
 function renderSaved() {
   const games = listGames();
   $('#saved-head').hidden = !games.length;
-  savedList.innerHTML = games
-    .map(({ id, data }) => {
-      const name = esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
-      const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
-      const when = playedWhen(data.played);
-      const now = id === gameId ? '<em>Playing now</em>' : '';
-      return `<li><button class="save-open" data-open="${esc(id)}"><span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
-<span class="save-text"><b>${name}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span></button>
-<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${name}">${TRASH_ICON}</button></li>`;
-    })
+  savedList.innerHTML = games.map(({ id, data }) => `<li><button class="save-open" data-open="${esc(id)}">${saveFace(id, data)}</button></li>`).join('');
+}
+
+/** The settings' saved games tab: every game with a button to delete it. */
+function renderManage() {
+  const games = listGames();
+  $('#manage-hint').hidden = !games.length;
+  $('#manage-empty').hidden = !!games.length;
+  manageList.innerHTML = games
+    .map(({ id, data }) => `<li><span class="save-open">${saveFace(id, data)}</span>
+<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${saveName(data)}">${TRASH_ICON}</button></li>`)
     .join('');
 }
 
-function showNewGame(on) {
-  startHome.hidden = on;
-  startNew.hidden = !on;
-  if (!on) return;
-  nameInput.value = '';
-  // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
-  if (finePointer.matches) nameInput.focus();
+/** Show one page of the start menu: 'home' (new game and saved games), 'new' (name the house) or 'settings'. */
+function showStartView(view) {
+  startHome.hidden = view !== 'home';
+  startNew.hidden = view !== 'new';
+  startSettings.hidden = view !== 'settings';
+  settingsBtn.hidden = view !== 'home';
+  if (view === 'home') renderSaved();
+  else if (view === 'settings') renderManage();
+  else {
+    nameInput.value = '';
+    // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
+    if (finePointer.matches) nameInput.focus();
+  }
 }
 
 function openStart() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  renderSaved();
-  showNewGame(false);
-  $('#start-x').hidden = !gameId;
+  showStartView('home');
   startEl.hidden = false;
 }
 
@@ -1319,9 +1360,10 @@ function createGame() {
 }
 
 $('#menu-btn').addEventListener('tap', openStart);
-$('#start-x').addEventListener('tap', closeStart);
-$('#new-game').addEventListener('tap', () => showNewGame(true));
-$('#new-back').addEventListener('tap', () => showNewGame(false));
+$('#new-game').addEventListener('tap', () => showStartView('new'));
+$('#new-back').addEventListener('tap', () => showStartView('home'));
+settingsBtn.addEventListener('tap', () => showStartView('settings'));
+$('#settings-back').addEventListener('tap', () => showStartView('home'));
 $('#new-start').addEventListener('tap', createGame);
 diceBtn.addEventListener('tap', rollDice);
 diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
@@ -1330,26 +1372,24 @@ nameInput.addEventListener('keydown', (e) => {
 });
 savedList.addEventListener('tap', (e) => {
   const open = e.target.closest('[data-open]');
+  if (!open) return;
+  const saved = readGame(open.dataset.open);
+  if (saved) startPlaying(open.dataset.open, saved);
+});
+manageList.addEventListener('tap', (e) => {
   const del = e.target.closest('[data-del]');
-  if (open) {
-    const saved = readGame(open.dataset.open);
-    if (saved) startPlaying(open.dataset.open, saved);
-  } else if (del) {
-    const name = del.closest('li').querySelector('b').textContent;
-    if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
-    deleteGame(del.dataset.del);
-    if (del.dataset.del === gameId) {
-      enterGame(null, null);
-      $('#start-x').hidden = true;
-    }
-    renderSaved();
-  }
+  if (!del) return;
+  const name = del.closest('li').querySelector('b').textContent;
+  if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
+  deleteGame(del.dataset.del);
+  if (del.dataset.del === gameId) enterGame(null, null);
+  renderManage();
 });
 
 window.addEventListener('keydown', (e) => {
   if (!startEl.hidden) {
     if (e.key !== 'Escape') return;
-    if (!startNew.hidden) showNewGame(false);
+    if (startHome.hidden) showStartView('home');
     else if (gameId) closeStart();
     return;
   }
