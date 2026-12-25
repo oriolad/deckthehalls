@@ -18,6 +18,7 @@ const CR = 4800; // x offset of the wrapping room scene
 const ST = 5200; // x offset of the study scene
 const FD = 6000; // x offset of the front door scene, a scene's width past the house so no room shows beside it
 const AT = 6800; // x offset of the attic scene, a scene's width past the front door for the same reason
+const BY = 7600; // x offset of the snowman yard, a scene's width past the attic for the same reason
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -39,6 +40,8 @@ export const SCENES = [
   { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
   // Up through the landing's ceiling hatch.
   { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing' },
+  // Round the side of the house from the front door: the snowman out back. Outdoors too.
+  { id: 'backyard', name: 'Snowman Yard', x: BY, outdoor: true },
 ];
 const SCENE_X = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 
@@ -129,6 +132,19 @@ export const OFFICE_CHAIR = { x: ST + 200, y: 404 };
 const DESK_Y = 376; // top of the study desk
 
 /**
+ * Snowman yard: a fence runs along the back of the lawn, its foot on `ground`. The snowman stands in the middle,
+ * drawn around its neck (x, y), where scarves go; `head`, `body` and `base` are its snowballs (centre below the
+ * neck, radius) and `foot` where it meets the snow. Each snowman part sits SNOWMAN_PARTS below the neck (above,
+ * when negative): hats on the crown of the head, eyes and noses on the middle of the face, arms and buttons on the
+ * middle of the body.
+ */
+export const BACKYARD = { x: BY, ground: 420 };
+export const SNOWMAN = { x: BY + 200, y: 326, head: { y: -36, r: 38 }, body: { y: 46, r: 52 }, base: { y: 150, r: 68 }, foot: 214 };
+export const SNOWMAN_PARTS = { snowhats: -66, snoweyes: -36, snownoses: -36, snowscarves: 0, snowarms: 46, snowbuttons: 46 };
+const LAWN_BACK = BACKYARD.ground + 20; // things stand clear of the fence
+const SNOWMAN_FRONT = SNOWMAN.y + SNOWMAN.foot + 16; // and in front of the snowman between the side lawns
+
+/**
  * Surfaces standing items snap to, per scene: `y` is a single height (a shelf) or a band (a table top or
  * floor you can arrange things front to back on). Ranges keep wide items on the furniture and in view.
  */
@@ -168,6 +184,11 @@ const SURFACES = {
   porch: [
     { x: [FD + 128, FD + 272], y: [474, 474] }, // doorstep landing
     { x: [FD + 24, FD + 376], y: [492, 608] }, // flowerbeds and lawn
+  ],
+  backyard: [
+    { x: [BY + 24, BY + 376], y: [SNOWMAN_FRONT, 608] }, // snow in front of the snowman
+    { x: [BY + 24, BY + 96], y: [LAWN_BACK, 608] }, // snow left of the snowman
+    { x: [BY + 304, BY + 376], y: [LAWN_BACK, 608] }, // snow right of the snowman
   ],
   bedroom: [
     { x: [BD + 70, BD + 100], y: [416, 416] }, // left nightstand (beside its lamp)
@@ -227,7 +248,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
 const SURFACE_CATS = {
@@ -243,6 +264,7 @@ const SURFACE_CATS = {
   craftroom: new Set(['crafts', 'figures']),
   study: new Set(['desktop', 'figures']),
   porch: new Set(['bushes', 'yard']),
+  backyard: new Set(['snowplay']),
   attic: new Set(['figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
@@ -344,7 +366,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'corkboard', 'bedding', 'bunkbedding', 'runners', 'toytrains', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'craftline', 'paperrolls', 'outfits', 'wraps', 'hats', 'throws', 'chaircovers', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'corkboard', 'bedding', 'bunkbedding', 'runners', 'toytrains', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'craftline', 'paperrolls', 'outfits', 'wraps', 'hats', 'snowarms', 'snowbuttons', 'snoweyes', 'snownoses', 'snowscarves', 'snowhats', 'throws', 'chaircovers', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -426,6 +448,7 @@ const ZONES = {
   craftline: { x: CRAFT_LINE.x, y: [CRAFT_LINE.y, CRAFT_LINE.y] },
   corkboard: { x: [CORKBOARD.x, CORKBOARD.x], y: [CORKBOARD.y, CORKBOARD.y] },
   chaircovers: { x: [OFFICE_CHAIR.x, OFFICE_CHAIR.x], y: [OFFICE_CHAIR.y, OFFICE_CHAIR.y] },
+  ...Object.fromEntries(Object.entries(SNOWMAN_PARTS).map(([cat, dy]) => [cat, { x: [SNOWMAN.x, SNOWMAN.x], y: [SNOWMAN.y + dy, SNOWMAN.y + dy] }])),
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
@@ -1284,6 +1307,64 @@ ${flag(138, pathTop + 50, 60, 18)}${flag(204, pathTop + 52, 58, 18)}${flag(126, 
 
 /** Snow falling in front of the house. */
 const porchSnow = () => [0, 150, 300, 450].map((y, i) => flakes(FD + i * 9, 400 - i * 9, y, 16)).join('');
+
+// ---------- snowman yard ----------
+
+/** A packed snowball: shadowed along its lower right, with a few lumps and a glint of moonlight. */
+function snowball({ y, r }) {
+  const lumps = [[-0.42, 0.3], [0.36, 0.42], [0.52, -0.12], [-0.1, 0.62], [0.12, -0.46], [-0.56, -0.08]]
+    .map(([u, v]) => `M${r1(u * r - 3)} ${r1(y + v * r)}q3 -2.4 6 0`)
+    .join('');
+  return `<circle cy="${y}" r="${r}" fill="#d3e0ee"/><circle cx="${r1(-r * 0.13)}" cy="${r1(y - r * 0.13)}" r="${r1(r * 0.83)}" fill="#f7fafd"/>
+<path d="${lumps}" stroke="#c3d3e3" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cy="${y}" r="${r}" fill="none" stroke="#b9cadb" stroke-width="1.6"/>
+<path d="M${r1(-r * 0.66)} ${r1(y - r * 0.28)}A${r1(r * 0.72)} ${r1(r * 0.72)} 0 0 1 ${r1(-r * 0.24)} ${r1(y - r * 0.66)}" stroke="#fff" stroke-width="${r1(r * 0.09)}" fill="none" stroke-linecap="round"/>`;
+}
+
+/** The bare snowman, three snowballs on a drift, drawn around its neck (see SNOWMAN). */
+export const SNOWMAN_ART = (() => {
+  const { head, body, base, foot } = SNOWMAN;
+  const drift = `M-94 ${foot + 4}Q-86 ${foot - 12} -66 ${foot - 9}Q-52 ${foot - 20} -32 ${foot - 11}Q-12 ${foot - 18} 8 ${foot - 11}Q30 ${foot - 20} 50 ${foot - 9}Q74 ${foot - 15} 92 ${foot + 4}Q0 ${foot + 15} -94 ${foot + 4}Z`;
+  return `<ellipse cy="${foot + 6}" rx="106" ry="13" fill="#3d5470" opacity=".22"/>${snowball(base)}${snowball(body)}${snowball(head)}
+<path d="${drift}" fill="#f7fafd"/><path d="M-66 ${foot - 9}Q-52 ${foot - 20} -32 ${foot - 11}M8 ${foot - 11}Q30 ${foot - 20} 50 ${foot - 9}" stroke="#c3d3e3" stroke-width="1.4" fill="none"/>`;
+})();
+
+/** A snowy pine, `h` tall and `w` wide, standing on (x, y). */
+function snowPine(x, y, h, w) {
+  const tiers = [0, 1, 2]
+    .map((k) => {
+      const hw = (w / 2) * (1 - k * 0.24);
+      const bottom = y - 10 - h * 0.27 * k;
+      const top = bottom - h * 0.5;
+      const lip = (dx) => r1(x + hw * dx);
+      return `<path d="M${x} ${r1(top)}L${lip(1)} ${r1(bottom)}Q${x} ${r1(bottom + 7)} ${lip(-1)} ${r1(bottom)}Z" fill="${k % 2 ? '#24603a' : '#1d5232'}"/>
+<path d="M${lip(-1)} ${r1(bottom)}Q${x} ${r1(bottom + 7)} ${lip(1)} ${r1(bottom)}Q${lip(0.62)} ${r1(bottom - 6)} ${lip(0.3)} ${r1(bottom - 2)}Q${x} ${r1(bottom - 7)} ${lip(-0.3)} ${r1(bottom - 2)}Q${lip(-0.62)} ${r1(bottom - 6)} ${lip(-1)} ${r1(bottom)}Z" fill="#f4f8fc"/>
+<path d="M${x} ${r1(top)}L${lip(0.16)} ${r1(top + h * 0.1)}Q${x} ${r1(top + h * 0.13)} ${lip(-0.16)} ${r1(top + h * 0.1)}Z" fill="#f4f8fc"/>`;
+    })
+    .join('');
+  return `<rect x="${x - 4}" y="${y - 14}" width="8" height="14" fill="#4e2d17"/>${tiers}`;
+}
+
+/** Out back: night sky over snowy hills and pines, and the lawn the snowman stands on (the fence is room styling). */
+function backyard() {
+  const { ground } = BACKYARD;
+  const hills = `<path d="M0 ${ground - 74}Q60 ${ground - 108} 130 ${ground - 82}T260 ${ground - 88}T400 ${ground - 96}V${ground}H0Z" fill="#b9cadd"/>
+<path d="M0 ${ground - 44}Q90 ${ground - 72} 180 ${ground - 48}T400 ${ground - 56}V${ground}H0Z" fill="#d3dfec"/>`;
+  // Little boots tramped a path up to the snowman.
+  const prints = [[54, 604], [72, 592], [86, 579], [104, 570], [118, 559], [136, 552]]
+    .map(([x, y], i) => `<ellipse cx="${x + (i % 2 ? 5 : -5)}" cy="${y}" rx="4.4" ry="2.4" transform="rotate(-24 ${x} ${y})" fill="#b9cadd" opacity=".7"/>`)
+    .join('');
+  return `<g transform="translate(${BY} 0)">
+<rect width="400" height="${ground}" fill="url(#sky-g)"/>${starDots([[28, 112], [110, 40], [176, 92], [222, 30], [268, 120], [140, 150], [386, 160], [60, 196]])}
+<circle cx="330" cy="74" r="34" fill="#fdf3c8" class="halo"/><circle cx="330" cy="74" r="16" fill="#fdf3c8"/><circle cx="325" cy="70" r="3" fill="#efe3b0"/><circle cx="335" cy="80" r="2.2" fill="#efe3b0"/>
+${hills}<g id="art-backyard-pines">${snowPine(34, ground - 2, 150, 76)}${snowPine(92, ground - 2, 108, 58)}${snowPine(318, ground - 2, 124, 64)}${snowPine(372, ground - 2, 170, 82)}</g>
+<rect y="${ground}" width="400" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="10" fill="#9fb2c8" opacity=".3"/>
+<ellipse cx="60" cy="520" rx="74" ry="9" fill="#fff" opacity=".7"/><ellipse cx="344" cy="572" rx="70" ry="10" fill="#fff" opacity=".7"/><ellipse cx="330" cy="488" rx="44" ry="6" fill="#d6e2ee" opacity=".6"/>
+${prints}
+</g>`;
+}
+
+/** Snow falling over the yard. */
+const backyardSnow = () => [0, 150, 300, 450].map((y, i) => flakes(BY + i * 9, 400 - i * 9, y, 16)).join('');
 // Upstairs landing fixtures (local coordinates): the bedroom door's leaf and the stairwell opening down.
 const BEDROOM_DOOR = { x0: 178, x1: 262, top: 242 };
 const STAIRWELL = { x1: 150, top: 470 };
@@ -1436,7 +1517,9 @@ ${ITEM_DEFS}
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
 <g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}<g id="art-attic"></g>
-<g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
+<g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g>
+<g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g><g id="art-backyard-snow">${backyardSnow()}</g>
+<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;
 }

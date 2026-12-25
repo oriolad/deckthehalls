@@ -4,7 +4,7 @@
 // back wall towards the viewer, z up.
 import { shade, tone } from './items.js';
 import { ROOM_PART, optionOf, surface } from './room.js';
-import { PORCH, SCENES, VIEW_W } from './scene.js';
+import { BACKYARD, PORCH, SCENES, SNOWMAN, VIEW_W } from './scene.js';
 
 const EX = [0.94, 0.2];
 const EY = [-0.13, 0.72];
@@ -23,8 +23,9 @@ const CAP = '#f3ead8';
 // walls; the bedroom's closet juts out past the house's right side and the book nook sits one row further
 // back, behind the landing. The kids' room sits behind the closet, the study beside it, and the wrapping room
 // behind the study. The attic floats another storey up, over the bedroom, clear of the book nook and kids' room.
+// The snowman yard lies round the side of the house, beside the front yard.
 const CELLS = {
-  tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3],
+  tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3], backyard: [2, 3],
   landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], kidsroom: [2, -1], craftroom: [3, -1], study: [3, 0], attic: [1, 0],
 };
 const STOREY = 760; // height of a floor above the one below, in the exploded view
@@ -42,6 +43,8 @@ const DESK_Y = 376; // scene y of the study desk's top
 const CHAIR_FOOT = 542; // scene y where the study chair's casters meet the floor
 const STEP_H = PORCH.step.foot - PORCH.step.front; // the doorstep's step and landing each rise one riser
 const STOOP_H = PORCH.landing.foot - PORCH.landing.front + STEP_H;
+const LAWN_BACK = BACKYARD.ground + 20; // scene y of the front of the snowman yard's fence
+const SNOW_FOOT = SNOWMAN.y + SNOWMAN.foot; // scene y where the snowman meets the snow
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const project = (x, y, z = 0) => [r1(x * EX[0] + y * EY[0]), r1(x * EX[1] + y * EY[1] - z * EZ)];
@@ -55,7 +58,9 @@ const VIEW = {
   y: Math.min(...BACKS.map((b) => project(b.col * VIEW_W, b.row * DEPTH, b.level * STOREY + WALL)[1])) - 40,
 };
 VIEW.w = Math.ceil(Math.max(...BACKS.map((b) => project((b.col + 1) * VIEW_W, b.row * DEPTH)[0])) + 40 - VIEW.x);
-VIEW.h = Math.ceil(project(2 * VIEW_W, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
+// The ground floor's front right corner sets the bottom: the house's, or the snowman yard's beside it.
+const GROUND_COLS = Math.max(...SCENES.filter((s) => !s.floor).map((s) => CELLS[s.id][0])) + 1;
+VIEW.h = Math.ceil(project(GROUND_COLS * VIEW_W + 14, TOTAL_DEPTH, -BASE)[1] + 30 - VIEW.y);
 
 // ---------- primitives (all in a room's own coordinates) ----------
 
@@ -151,9 +156,13 @@ ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-pow
 ${block(126, 0, 20, 168, 50, 106, room.furniture.powder.color)}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
 };
 
+/** How far in front of the snowman yard's fence something standing on its snow at scene y is. */
+const lawnDepth = (y) => 20 + ((y - LAWN_BACK) / (608 - LAWN_BACK)) * (SEEN - 20);
+
 /** Where something standing in a scene sits in its room: [depth, height]. */
 function restingPlace(scene, x, y) {
   if (scene.id === 'porch') return y < 484 ? [18, STOOP_H] : [40 + ((y - 492) / 116) * (SEEN - 40), 0]; // doorstep, lawn
+  if (scene.id === 'backyard') return [lawnDepth(y), 0];
   if (scene.id === 'dining' && y >= 440 && y <= 490) return [138 + ((y - 448) / 36) * 92, 88]; // table top
   if (scene.id === 'bedroom' && y < 540) return [44, BEDROOM_FOOT - y]; // bed and nightstands, on the room's cutout
   if (y >= 484) return [Math.min(SEEN, 130 + ((y - 484) / 124) * (SEEN - 130)), 0]; // floor
@@ -223,6 +232,21 @@ ${stoop}${stair}${highlight(current, seen)}${standingItems(scene, items, artOf)}
 ${hitArea(scene.id, seen)}</g>`;
 }
 
+/** The snowman yard: its fence and pines (live from the scene) behind a snowy lawn, with the dressed snowman out on it. */
+function snowYardArt(scene, room, items, artOf, current) {
+  const seen = Math.min(FRONT_DEPTH, SEEN);
+  const behind = items.filter((it) => it.y < SNOW_FOOT);
+  return `<g transform="translate(${originOf(CELLS[scene.id]).join(' ')})"><g class="map-art">
+${block(0, -14, -BASE, VIEW_W + 14, FRONT_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}
+${upright(0, cutout(scene, 'fence', [0, 230, 400, BACKYARD.ground + 12], ['room-backyard'], ['art-backyard-pines']), BACKYARD.ground)}${highlight(current, seen)}
+${standingItems(scene, behind, artOf)}${upright(lawnDepth(SNOW_FOOT), cutout(scene, 'snowman', [40, 150, 360, SNOW_FOOT + 22], ['art-snowman', 'l-snowarms', 'l-snowbuttons', 'l-snoweyes', 'l-snownoses', 'l-snowscarves', 'l-snowhats']), SNOW_FOOT)}
+${standingItems(scene, items.filter((it) => !behind.includes(it)), artOf)}</g>
+${hitArea(scene.id, seen)}</g>`;
+}
+
+/** How each outdoor scene is drawn (rooms are drawn by `roomArt`). */
+const OUTSIDE = { porch: yardArt, backyard: snowYardArt };
+
 /** The current room's floor outline. */
 const highlight = (current, seen) =>
   current ? poly([[0, 0], [VIEW_W, 0], [VIEW_W, seen], [0, seen]], 'none', ' stroke="#ffd766" stroke-width="10" stroke-linejoin="round"') : '';
@@ -241,7 +265,7 @@ export function mapMarkup(room, items, artOf, currentId) {
   const parts = SCENES.map((s) => ({
     cell: CELLS[s.id],
     level: s.floor ?? 0,
-    art: () => (s.outdoor ? yardArt : roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId),
+    art: () => (OUTSIDE[s.id] ?? roomArt)(s, room, items.filter((it) => it.scene === s.id), artOf, s.id === currentId),
   })).sort((a, b) => a.level - b.level || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]);
   return `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
 ${block(-14, -14, -BASE, 2 * VIEW_W + 14, TOTAL_DEPTH + 14, BASE, '#d9e4ee', { top: '#eef4fb' })}${parts.map((p) => p.art()).join('')}</svg>`;

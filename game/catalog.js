@@ -1,5 +1,6 @@
 // The full decoration catalog: holiday items plus the kitchen, dining room, photo corner, powder room, bedroom, closet, book nook,
-// kids' room, wrapping room, study and front door collections.
+// kids' room, wrapping room, study, front door and snowman yard collections.
+import { BACKYARD_CATEGORIES, BACKYARD_ITEMS } from './backyard.js';
 import { BEDROOM_CATEGORIES, BEDROOM_ITEMS } from './bedroom.js';
 import { BOOKNOOK_CATEGORIES, BOOKNOOK_ITEMS } from './booknook.js';
 import { CLOSET_CATEGORIES, CLOSET_ITEMS } from './closet.js';
@@ -15,5 +16,5 @@ import { STUDY_CATEGORIES, STUDY_ITEMS } from './study.js';
 
 // Room-specific tabs come before the shared Christmas tabs (figurines onwards) in each room's tray.
 const at = HOLIDAY_CATEGORIES.findIndex((c) => c.id === 'figures');
-export const CATEGORIES = [...HOLIDAY_CATEGORIES.slice(0, at), ...KITCHEN_CATEGORIES, ...DINING_CATEGORIES, ...PHOTO_CATEGORIES, ...POWDER_CATEGORIES, ...BEDROOM_CATEGORIES, ...CLOSET_CATEGORIES, ...BOOKNOOK_CATEGORIES, ...KIDSROOM_CATEGORIES, ...CRAFTROOM_CATEGORIES, ...STUDY_CATEGORIES, ...PORCH_CATEGORIES, ...HOLIDAY_CATEGORIES.slice(at)];
-export const ITEMS = { ...HOLIDAY_ITEMS, ...Object.fromEntries([...KITCHEN_ITEMS, ...DINING_ITEMS, ...PHOTO_ITEMS, ...POWDER_ITEMS, ...BEDROOM_ITEMS, ...CLOSET_ITEMS, ...BOOKNOOK_ITEMS, ...KIDSROOM_ITEMS, ...CRAFTROOM_ITEMS, ...STUDY_ITEMS, ...PORCH_ITEMS].map((it) => [it.id, it])) };
+export const CATEGORIES = [...HOLIDAY_CATEGORIES.slice(0, at), ...KITCHEN_CATEGORIES, ...DINING_CATEGORIES, ...PHOTO_CATEGORIES, ...POWDER_CATEGORIES, ...BEDROOM_CATEGORIES, ...CLOSET_CATEGORIES, ...BOOKNOOK_CATEGORIES, ...KIDSROOM_CATEGORIES, ...CRAFTROOM_CATEGORIES, ...STUDY_CATEGORIES, ...PORCH_CATEGORIES, ...BACKYARD_CATEGORIES, ...HOLIDAY_CATEGORIES.slice(at)];
+export const ITEMS = { ...HOLIDAY_ITEMS, ...Object.fromEntries([...KITCHEN_ITEMS, ...DINING_ITEMS, ...PHOTO_ITEMS, ...POWDER_ITEMS, ...BEDROOM_ITEMS, ...CLOSET_ITEMS, ...BOOKNOOK_ITEMS, ...KIDSROOM_ITEMS, ...CRAFTROOM_ITEMS, ...STUDY_ITEMS, ...PORCH_ITEMS, ...BACKYARD_ITEMS].map((it) => [it.id, it])) };

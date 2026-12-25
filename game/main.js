@@ -2,7 +2,7 @@ import { CAT_NAME, createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
-import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { ROOM_PART, ROOM_PARTS, artMarkup, backyardMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
@@ -41,7 +41,7 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, snowplay: -24 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
@@ -159,6 +159,13 @@ const HINTS = {
   doormats: 'Tap a mat to roll it out on the doorstep',
   bushes: PORCH_HINT,
   yard: PORCH_HINT,
+  snowhats: 'Tap a hat to top off the snowman',
+  snowscarves: 'Tap a scarf to keep the snowman cozy',
+  snownoses: 'Tap a nose to put it on the snowman',
+  snoweyes: 'Tap to give the snowman a face',
+  snowarms: 'Tap to give the snowman arms',
+  snowbuttons: 'Tap to button up the snowman',
+  snowplay: 'Tap to add · drag around the snowy yard',
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -189,7 +196,7 @@ const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
 const upBtn = $('#nav-up');
 const downBtn = $('#nav-down');
-const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
+const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch'), backyard: $('#room-backyard') };
 const roomUI = $('#roomui');
 const modePlay = $('#mode-play');
 const modePaint = $('#mode-paint');
@@ -199,7 +206,7 @@ const catBar = $('#cat-bar');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', porch: 'doordecor', attic: 'figures' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', porch: 'doordecor', backyard: 'snowhats', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -344,8 +351,9 @@ function panTo(sceneId) {
   const to = SCENE[sceneId].x;
   // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
   const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
-  // Going in or out the front door steps through it: the room fades out sliding on, the other fades in.
-  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(from)].outdoor;
+  // Going in or out the front door steps through it, and the snowman yard is round the side of the house: the
+  // scene fades out sliding on, the other fades in.
+  const door = !climb && (SCENE[sceneId].outdoor || SCENE[sceneAt(from)].outdoor);
   // Trips across the house (from the map) take a little longer than a step next door.
   const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
   const t0 = performance.now();
@@ -576,6 +584,7 @@ function renderRoom() {
   roomEls.windows.innerHTML = windowsMarkup(state.room.curtains, state.room.windowDecor);
   roomEls.chandeliers.innerHTML = chandeliersMarkup(state.room.chandelier);
   roomEls.porch.innerHTML = porchMarkup(state.room.door, state.room.siding);
+  roomEls.backyard.innerHTML = backyardMarkup(state.room.fence);
 }
 
 const roomPartsHere = () => ROOM_PARTS.filter((p) => !p.scenes || p.scenes.includes(state.scene));

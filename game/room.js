@@ -1,10 +1,9 @@
 // Room styling: wallpaper, floor, furniture, rugs, curtains, window decorations, wall art and chandeliers, and how each
-// is drawn; out front, the house's siding and its front door.
+// is drawn; out front, the house's siding and its front door; out back, the snowman yard's fence.
 import { COLORS, GOLD, MULTI, bowShape, bulbs, candleFlame, shade, snowflakeShape, starPoints, wreathBase } from './items.js';
-import { ART_SPOTS, CHANDELIERS, CHANDELIER_ARMS, FURNITURE_ART, PORCH, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
+import { ART_SPOTS, BACKYARD, CHANDELIERS, CHANDELIER_ARMS, FURNITURE_ART, PORCH, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
 
 const INDOOR = SCENES.filter((s) => !s.outdoor).map((s) => s.id);
-const OUTDOOR = SCENES.filter((s) => s.outdoor).map((s) => s.id);
 // The walls and floors run along each unbroken stretch of indoor rooms [x0, x1]; outdoor scenes and the gaps kept
 // around them stay clear.
 const SPANS = SCENES.reduce((spans, s) => {
@@ -100,6 +99,22 @@ export const SIDING_COLORS = [
   { name: 'Navy', hex: '#26354f' },
   { name: 'Taupe', hex: '#a39382' },
   { name: 'Charcoal', hex: '#3d4248' },
+];
+
+export const FENCE_COLORS = [
+  { name: 'White', hex: '#f2efe8' },
+  { name: 'Cream', hex: '#e8dcc4' },
+  { name: 'Butter', hex: '#e9d18e' },
+  { name: 'Cedar', hex: '#a0673f' },
+  { name: 'Walnut', hex: '#6b4226' },
+  { name: 'Weathered', hex: '#9c958a' },
+  { name: 'Charcoal', hex: '#3d4248' },
+  { name: 'Red', hex: '#b3202e' },
+  { name: 'Forest', hex: '#2f4f3a' },
+  { name: 'Sage', hex: '#8fa58a' },
+  { name: 'Slate Blue', hex: '#5b7189' },
+  { name: 'Navy', hex: '#26354f' },
+  { name: 'Brass', hex: '#d8b74a' },
 ];
 
 // ---------- surfaces (walls and floors) ----------
@@ -359,6 +374,59 @@ ${lamp(126)}${lamp(274)}
 ${slab(s, '#b3ada3')}${slab(l, '#bdb6aa')}<rect x="${s.x0 - s.flare}" y="${s.foot}" width="${s.x1 - s.x0 + 2 * s.flare}" height="4" fill="#000" opacity=".12"/>
 <path d="M${s.x0 - s.flare} ${s.front}q8 -5 18 -2q6 -4 12 0q-8 6 -30 2Z M${s.x1 + s.flare} ${s.front}q-8 -5 -18 -2q-6 -4 -12 0q8 6 30 2Z" fill="#f4f8fc"/>
 </g>`;
+}
+
+// ---------- out back: the snowman yard's fence (along the lawn's back edge, the ground at y 0; the accent caps it) ----------
+
+const FENCE_POSTS = [50, 150, 250, 350];
+const FENCE_SNOW = '#f4f8fc';
+
+/** Snow lying in lumps from x0 to x1 along height y, up to `t` deep. */
+function snowAlong(x0, x1, y, t) {
+  const n = Math.max(1, Math.round((x1 - x0) / 22));
+  const w = (x1 - x0) / n;
+  let d = `M${x0} ${y + 1}`;
+  for (let i = 0; i < n; i++) d += `Q${r1(x0 + w * (i + 0.5))} ${r1(y - t - (i % 2) * 1.4)} ${r1(x0 + w * (i + 1))} ${y + 1}`;
+  return `<path d="${d}Z" fill="${FENCE_SNOW}"/>`;
+}
+
+/** A square post from the ground up to `top`, with a pointed cap in the accent. */
+const fencePost = (x, top, c, a) => `<rect x="${x - 6}" y="${top}" width="12" height="${-top + 2}" fill="${shade(c, -0.08)}" stroke="${shade(c, -0.32)}" stroke-width="1"/><rect x="${x + 1}" y="${top}" width="5" height="${-top + 2}" fill="#000" opacity=".08"/>
+<path d="M${x - 8} ${top}H${x + 8}L${x} ${top - 9}Z" fill="${a}" stroke="${shade(a, -0.32)}" stroke-width=".8" stroke-linejoin="round"/><path d="M${x - 4} ${top - 4.6}L${x} ${top - 9}L${x + 4} ${top - 4.6}Q${x} ${top - 6.4} ${x - 4} ${top - 4.6}Z" fill="${FENCE_SNOW}"/>`;
+const FENCE_DRIFT = snowAlong(0, 400, 3, 9);
+
+const FENCE_STYLES = [
+  {
+    id: 'picket', name: 'Picket',
+    draw: (c, a) => {
+      const edge = shade(c, -0.3);
+      const pickets = Array.from({ length: 25 }, (_, i) => {
+        const x = 3 + i * 16;
+        return `<path d="M${x} 2V-56L${x + 5} -64L${x + 10} -56V2Z" fill="${c}" stroke="${edge}" stroke-width="1" stroke-linejoin="round"/><path d="M${x + 1.6} -58.4L${x + 5} -63L${x + 8.4} -58.4Q${x + 5} -60.4 ${x + 1.6} -58.4Z" fill="${FENCE_SNOW}"/>`;
+      }).join('');
+      return `<rect y="-48" width="400" height="7" fill="${shade(c, -0.14)}"/><rect y="-20" width="400" height="7" fill="${shade(c, -0.14)}"/>${pickets}${FENCE_POSTS.map((x) => fencePost(x, -70, c, a)).join('')}${FENCE_DRIFT}`;
+    },
+  },
+  {
+    id: 'rail', name: 'Split Rail',
+    draw: (c, a) => {
+      const edge = shade(c, -0.32);
+      const rail = (y) => `<rect x="-6" y="${y}" width="412" height="9" rx="4.5" fill="${shade(c, -0.04)}" stroke="${edge}" stroke-width="1"/><path d="M0 ${y + 4.6}H400" stroke="${edge}" stroke-width=".8" stroke-dasharray="26 8 14 12" opacity=".6"/>${snowAlong(0, 400, y, 3.4)}`;
+      return `${rail(-58)}${rail(-30)}${FENCE_POSTS.map((x) => fencePost(x, -72, c, a)).join('')}${FENCE_DRIFT}`;
+    },
+  },
+  {
+    id: 'board', name: 'Board',
+    draw: (c, a) => {
+      const boards = Array.from({ length: 20 }, (_, i) => `<rect x="${i * 20}" y="-78" width="20" height="80" fill="${i % 2 ? shade(c, -0.05) : c}" stroke="${shade(c, -0.25)}" stroke-width=".8"/>`).join('');
+      return `${boards}<path d="M0 -40H400" stroke="#000" stroke-opacity=".08" stroke-width="3"/><rect y="-84" width="400" height="8" fill="${a}" stroke="${shade(a, -0.32)}" stroke-width="1"/>${snowAlong(0, 400, -84, 4)}${FENCE_DRIFT}`;
+    },
+  },
+];
+
+/** The snowman yard's fence, along the back of its lawn. */
+export function backyardMarkup(fence) {
+  return `<g transform="translate(${BACKYARD.x} ${BACKYARD.ground})">${optionOf(ROOM_PART.fence, fence).draw(fence.color, fence.accent)}</g>`;
 }
 
 // ---------- windows ----------
@@ -738,8 +806,9 @@ export const ROOM_PARTS = [
     id: 'chandelier', name: 'Chandelier', perScene: true, scenes: Object.keys(CHANDELIERS), palette: CHANDELIER_COLORS, view: '0 0 160 128', options: CHANDELIER_STYLES,
     initial: { style: 'brass', color: '#c9a227', accent: '#f4efe2' }, initialFor: { closet: { style: 'crystal' } },
   },
-  { id: 'door', name: 'Door', scenes: OUTDOOR, palette: DOOR_COLORS, accentName: 'Hardware', view: '0 0 160 128', options: DOOR_STYLES, initial: { style: 'panel', color: '#1f5a3a', accent: '#d8b74a' } },
-  { id: 'siding', name: 'Siding', scenes: OUTDOOR, palette: SIDING_COLORS, accentName: 'Trim', view: '0 0 160 128', options: SIDINGS, initial: { style: 'brick', color: '#9c3b32', accent: '#f2efe8' } },
+  { id: 'door', name: 'Door', scenes: ['porch'], palette: DOOR_COLORS, accentName: 'Hardware', view: '0 0 160 128', options: DOOR_STYLES, initial: { style: 'panel', color: '#1f5a3a', accent: '#d8b74a' } },
+  { id: 'siding', name: 'Siding', scenes: ['porch'], palette: SIDING_COLORS, accentName: 'Trim', view: '0 0 160 128', options: SIDINGS, initial: { style: 'brick', color: '#9c3b32', accent: '#f2efe8' } },
+  { id: 'fence', name: 'Fence', scenes: ['backyard'], palette: FENCE_COLORS, accentName: 'Caps', view: '0 0 160 128', options: FENCE_STYLES, initial: { style: 'picket', color: '#f2efe8', accent: '#b3202e' } },
 ];
 export const ROOM_PART = Object.fromEntries(ROOM_PARTS.map((p) => [p.id, p]));
 
@@ -817,6 +886,9 @@ const PART_ICONS = {
 <rect x="10.5" y="17" width="11" height="9" rx="1" fill="none" stroke="${shade(c, -0.3)}" stroke-width="1.2"/><circle cx="21.2" cy="16" r="1.7" fill="${a}"/>`,
   siding: (c, a) => `<rect x="3" y="3" width="26" height="26" rx="4" fill="${c}" ${outline}/><path d="M3 9.5H29M3 16H29M3 22.5H29" stroke="${shade(c, -0.25)}" stroke-width="1.4"/>
 <path d="M5 3.4V28.6M27 3.4V28.6" stroke="${a}" stroke-width="3.4"/>`,
+  fence: (c, a) => `<rect x="2" y="13" width="28" height="3.4" fill="${shade(c, -0.14)}"/><rect x="2" y="21" width="28" height="3.4" fill="${shade(c, -0.14)}"/>
+${[4, 11, 18, 25].map((x) => `<path d="M${x} 29V9L${x + 1.8} 6L${x + 3.6} 9V29Z" fill="${c}" ${outline}/>`).join('')}<path d="M2 29H30" stroke="#dbe6f1" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M11 6.6H17.6L14.3 2Z" fill="${a}" ${outline}/>`,
   chandelier: (c, a) => `<path d="M16 1V11" stroke="${shade(c, -0.3)}" stroke-width="1.6"/><path d="M4.5 16Q4.5 23 16 23Q27.5 23 27.5 16M16 10V23" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
 ${[4.5, 16, 27.5].map((x) => `<rect x="${x - 1.6}" y="${x === 16 ? 6 : 11}" width="3.2" height="5" fill="${a}"/><circle cx="${x}" cy="${x === 16 ? 4 : 9}" r="1.8" fill="#ffcf7a"/>`).join('')}`,
 };
@@ -865,6 +937,8 @@ export function optionPreview(part, opt, v) {
     case 'door':
       return `<rect width="160" height="128" fill="#9c3b32"/><rect x="50" y="4" width="60" height="124" fill="#f2efe8"/><rect x="55" y="7" width="50" height="121" fill="#2a2420"/>
 <g transform="translate(80 9) scale(.5)">${opt.draw(v.color, v.accent)}</g>`;
+    case 'fence':
+      return `<rect width="160" height="128" fill="url(#sky-g)"/><rect y="104" width="160" height="24" fill="#eef4fb"/><g transform="translate(-20 106) scale(1.15)">${opt.draw(v.color, v.accent)}</g>`;
     case 'siding':
       return `${surface(opt, v.color, v.accent, `pv-siding-${opt.id}`, 0, 0, 160, 128)}<rect x="46" y="26" width="68" height="76" fill="${v.accent}"/><rect x="52" y="32" width="56" height="64" fill="#f3b45c"/>
 <path d="M80 32V96M52 64H108" stroke="${v.accent}" stroke-width="4"/><rect x="40" y="102" width="80" height="7" fill="${v.accent}"/>`;
