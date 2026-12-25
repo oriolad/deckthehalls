@@ -166,12 +166,15 @@ export const NAME_SIGN = { x: CT + 200, y: 60, span: 268 };
 /**
  * Kids' bath: a clawfoot tub stands under the window, its feet on the floor at `foot`. Bubble baths are drawn
  * around (x, y), the middle of the rim's top edge, and pile their foam above it; hooded towels hang from the
- * middle peg of the rail at TOWEL_PEG, right of the window (the last room upstairs has no nav button there). The
- * wall shelf on the left sits low enough to clear the nav button (BATH_SHELF is its local top).
+ * middle peg of the rail at TOWEL_PEG, right of the window (the last room upstairs has no nav button there). A
+ * pedestal sink stands left of the tub: SINK is the middle of its rim, `foot` where the pedestal meets the floor.
+ * The mirror above it sits low enough to clear the nav button, with a shelf under it (BATH_SHELF is its local top)
+ * holding the toothbrushes.
  */
-export const TUB = { x: KB + 200, y: 396, foot: 500 };
+export const TUB = { x: KB + 232, y: 396, foot: 500 };
 export const TOWEL_PEG = { x: KB + 328, y: 168 };
-const BATH_SHELF = 244;
+const SINK = { x: KB + 54, y: 360, foot: 482 };
+const BATH_SHELF = 312;
 
 /**
  * Snowman yard: a fence runs along the back of the lawn, its foot on `ground`. The snowman stands in the middle,
@@ -292,12 +295,12 @@ const SURFACES = {
     { x: [ST + 262, ST + 376], y: [492, 608] }, // floor right of the chair
   ],
   kidsbath: [
-    { x: [KB + 116, KB + 290], y: [TUB.y, TUB.y] }, // tub rim, clear of the faucet
-    { x: [KB + 34, KB + 92], y: [BATH_SHELF, BATH_SHELF] }, // wall shelf
+    { x: [TUB.x - 84, TUB.x + 90], y: [TUB.y, TUB.y] }, // tub rim, clear of the faucet
+    { x: [SINK.x - 30, SINK.x + 2], y: [BATH_SHELF, BATH_SHELF] }, // shelf under the mirror, beside the toothbrushes
     { x: [KB + 176, KB + 224], y: [196, 196] }, // window sill
-    { x: [KB + 24, KB + 376], y: [522, 608] }, // floor in front of the tub
-    { x: [KB + 24, KB + 64], y: [492, 608] }, // floor left of the tub
-    { x: [KB + 336, KB + 376], y: [492, 608] }, // floor right of the tub
+    { x: [KB + 24, KB + 376], y: [522, 608] }, // floor in front of the tub and sink
+    { x: [KB + 24, KB + 92], y: [492, 608] }, // floor in front of the sink
+    { x: [SINK.x - 34, SINK.x - 18], y: [SINK.y, SINK.y] }, // sink rim, left of the tap
   ],
   attic: [
     { x: [AT + 56, AT + 128], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
@@ -308,7 +311,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], catroom: [0, 1, 3, 4, 5, 5, 5], kidsbath: [0, 0, 0, 1, 2, 3, 3], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], catroom: [0, 1, 3, 4, 5, 5, 5], kidsbath: [0, 0, 0, 1, 2, 3, 3, 5], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1], catfurniture: [5] };
 const SURFACE_CATS = {
@@ -1383,6 +1386,25 @@ export const TUB_ART = (() => {
 <rect x="-122" y="0" width="244" height="10" rx="5" fill="#fbfcfd" stroke="#c3ccd1" stroke-width="1"/><rect x="-118" y="1.4" width="236" height="2.4" rx="1.2" fill="#fff"/>`;
 })();
 
+/** The pedestal sink, drawn around the middle of its rim (see SINK): enamel to match the tub, a brass tap and toothpaste. */
+const SINK_ART = (() => {
+  const enamel = '#6fc3d8';
+  const edge = '#3f8fa6';
+  const brass = '#d8b74a';
+  const brassDark = '#a8841c';
+  const foot = SINK.foot - SINK.y;
+  const riser = 'M0 2V-20Q0 -28 8 -28Q14 -28 14 -21';
+  const knob = (x) => `<path d="M${x} 0V-6" stroke="${brassDark}" stroke-width="2.4"/><path d="M${x - 3.6} -9L${x + 3.6} -3M${x + 3.6} -9L${x - 3.6} -3" stroke="${brass}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${x}" cy="-6" r="1.9" fill="#fff" stroke="${brassDark}" stroke-width=".6"/>`;
+  const tap = `<path d="${riser}" fill="none" stroke="${brassDark}" stroke-width="5.6" stroke-linecap="round"/><path d="${riser}" fill="none" stroke="${brass}" stroke-width="3.4" stroke-linecap="round"/>${knob(-11)}${knob(11)}
+<path d="M14 -17q-1.4 3 0 4.8q1.4 -1.8 0 -4.8Z" fill="#8fd6f5"/>`;
+  const paste = `<path d="M17 -1.4L18.4 -4L17 -6.6L33 -7.6Q35 -4 33 -.4Z" fill="#fbfdff" stroke="#b9c6cd" stroke-width=".7" stroke-linejoin="round"/><rect x="23" y="-7.2" width="5" height="6.6" fill="#e8495a"/><rect x="33" y="-6.8" width="5" height="6" rx="1.2" fill="#5fb3a1" stroke="${shade('#5fb3a1', -0.3)}" stroke-width=".6"/>`;
+  const stars = [-18, 0, 18].map((x, i) => `<polygon transform="translate(${x} ${i % 2 ? 22 : 17})" points="${starPoints(5, 2)}" fill="#fff" opacity=".85"/>`).join('');
+  return `<ellipse cy="${foot}" rx="26" ry="3.6" fill="#000" opacity=".22"/>
+<path d="M-11 28Q-9 ${foot - 34} -19 ${foot - 1}H19Q9 ${foot - 34} 11 28Z" fill="${enamel}" stroke="${edge}" stroke-width="1"/><path d="M-6 34Q-5 ${foot - 34} -11 ${foot - 6}" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".3"/>
+<path d="M-37 4Q-35 32 0 35Q35 32 37 4Z" fill="${enamel}" stroke="${edge}" stroke-width="1"/><path d="M-29 12Q-26 25 -12 29" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".35"/>${stars}
+${tap}<rect x="-40" y="0" width="80" height="8" rx="4" fill="#fbfcfd" stroke="#c3ccd1" stroke-width="1"/><rect x="-37" y="1.2" width="74" height="2" rx="1" fill="#fff"/>${paste}`;
+})();
+
 /** The peg rail towels hang on, drawn around its middle peg (see TOWEL_PEG). */
 export const PEG_RAIL_ART = `<rect x="-58" y="-13" width="116" height="17" rx="3" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><rect x="-58" y="2" width="116" height="3" rx="1.5" fill="#000" opacity=".1"/>
 ${[[-38, '#e8495a'], [0, '#5fb3a1'], [38, '#f2c14e']].map(([x, c]) => `<rect x="${x - 2}" y="-6" width="4" height="8" fill="${shade(c, -0.25)}"/><circle cx="${x}" cy="3" r="5" fill="${c}" stroke="${shade(c, -0.3)}" stroke-width=".8"/><circle cx="${x - 1.6}" cy="1.4" r="1.4" fill="#fff" opacity=".7"/>`).join('')}`;
@@ -1399,19 +1421,33 @@ function kidsBath() {
 <rect y="${top + 14}" width="400" height="${460 - top - 14}" fill="url(#kidsbath-tile)"/>
 ${Array.from({ length: 25 }, (_, i) => `<rect x="${i * 16}" y="${top + 2}" width="16" height="12" fill="${band[i % band.length]}" stroke="${grout}" stroke-width="1"/>`).join('')}
 <rect y="${top - 3}" width="400" height="6" rx="1" fill="#fbfcfd"/><rect y="${top + 3}" width="400" height="1.6" fill="#000" opacity=".12"/>`;
-  // Painted tiles: fish blowing bubbles beside the tub, a starfish on the other side.
+  // Painted tiles: fish blowing bubbles right of the tub, a starfish and a wave by the sink.
   const fish = (x, y, c, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-9 0L-17 -6V6Z" fill="${shade(c, -0.15)}"/><path d="M-10 0Q0 -9 10 0Q0 9 -10 0Z" fill="${c}"/><circle cx="5" cy="-1.4" r="1.3" fill="#2b2522"/>
 <circle cx="15" cy="-5" r="1.6" fill="none" stroke="#8fc6da" stroke-width=".8"/><circle cx="18" cy="-11" r="2.2" fill="none" stroke="#8fc6da" stroke-width=".8"/></g>`;
-  const decals = `${fish(348, 336, '#f08a24', 1.2)}${fish(362, 380, '#6f8fe0', 1)}${fish(340, 424, '#e8495a', 1.1)}
-<polygon transform="translate(40 352) rotate(12)" points="${starPoints(11, 5)}" fill="#f28fb0" stroke="#d0668a" stroke-width="1" stroke-linejoin="round"/><circle cx="40" cy="352" r="1.4" fill="#d0668a"/>
-<path d="M30 410q6 -8 12 0t12 0" stroke="#6fc3d8" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  const decals = `${fish(372, 330, '#f08a24', 1.1)}${fish(380, 374, '#6f8fe0', 0.9)}${fish(374, 428, '#e8495a', 1)}
+<polygon transform="translate(86 428) rotate(12)" points="${starPoints(11, 5)}" fill="#f28fb0" stroke="#d0668a" stroke-width="1" stroke-linejoin="round"/><circle cx="86" cy="428" r="1.4" fill="#d0668a"/>
+<path d="M4 424q6 -8 12 0t12 0" stroke="#6fc3d8" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
   const y = BATH_SHELF;
-  const shelf = `<path d="M26 ${y + 6}V${y + 22}L42 ${y + 6}Z M98 ${y + 6}V${y + 22}L82 ${y + 6}Z" fill="#e6edf1" stroke="#cfd8de" stroke-width="1" stroke-linejoin="round"/>
-<rect x="18" y="${y}" width="88" height="6" rx="2" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><rect x="22" y="${y + 6}" width="80" height="2.4" fill="#000" opacity=".1"/>`;
+  // An arched mirror over the sink with bubbles painted round its frame, and the shelf under it.
+  const arch = (w, top, bottom) => `M${-w} ${bottom}V${top + w}A${w} ${w} 0 0 1 ${w} ${top + w}V${bottom}Z`;
+  const glass = { top: y - 84, bottom: y - 14 };
+  const dots = [180, 150, 120, 90, 60, 30, 0].map((a) => [r1(29 * Math.cos((a * Math.PI) / 180)), r1(glass.top + 26 - 29 * Math.sin((a * Math.PI) / 180))])
+    .concat([-29, 29].flatMap((x) => [[x, glass.top + 46], [x, glass.bottom]]));
+  const mirror = `<path d="${arch(32, glass.top - 6, glass.bottom + 6)}" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><path d="${arch(26, glass.top, glass.bottom)}" fill="url(#mirror-g)" stroke="#b9c6cd" stroke-width="1"/>
+<path d="M-14 ${glass.top + 34}L6 ${glass.top + 14}M-16 ${glass.top + 58}L14 ${glass.top + 28}M6 ${glass.bottom - 6}L18 ${glass.bottom - 18}" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+${dots.map(([x, dy], i) => `<circle cx="${x}" cy="${dy}" r="2.3" fill="${band[i % band.length]}"/>`).join('')}`;
+  // Toothbrushes leaning out of a cup at the shelf's right end, their bristles facing out.
+  const brush = (deg, c) => `<g transform="translate(26 ${y - 7}) rotate(${deg})"><rect x="-1.3" y="-31" width="2.6" height="31" rx="1.3" fill="${c}" stroke="${shade(c, -0.3)}" stroke-width=".5"/>
+<path d="M${deg < 0 ? -1.3 : 1.3} -30.5h${deg < 0 ? -3.6 : 3.6}v7h${deg < 0 ? 3.6 : -3.6}" fill="#fff" stroke="#b9c6cd" stroke-width=".5"/></g>`;
+  const cup = `${brush(-16, '#e8495a')}${brush(4, '#6f8fe0')}${brush(20, '#5fb3a1')}<path d="M19 ${y}L18 ${y - 17}H34L33 ${y}Z" fill="#f2c14e" stroke="${shade('#f2c14e', -0.3)}" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M21 ${y - 14}L21.6 ${y - 3}" stroke="#fff" stroke-width="1.8" opacity=".5" stroke-linecap="round"/><polygon transform="translate(27.5 ${y - 8.5})" points="${starPoints(5, 2.4)}" fill="#fff" opacity=".85"/>`;
+  const shelf = `<path d="M-30 ${y + 6}V${y + 18}L-18 ${y + 6}Z M30 ${y + 6}V${y + 18}L18 ${y + 6}Z" fill="#e6edf1" stroke="#cfd8de" stroke-width="1" stroke-linejoin="round"/>
+<rect x="-38" y="${y}" width="76" height="6" rx="2" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><rect x="-34" y="${y + 6}" width="68" height="2.4" fill="#000" opacity=".1"/>${cup}`;
   const floating = BATH_BUBBLES.map(([x, y, r, dur, delay, drift]) => `<g class="bubble" style="animation-duration:${dur}s;animation-delay:-${delay}s;--drift:${drift}px"><circle cx="${x}" cy="${y}" r="${r}" fill="#eaf8ff" fill-opacity=".35" stroke="#9fd3ea" stroke-width=".9"/>
 <path d="M${r1(x - r * 0.55)} ${r1(y - r * 0.1)}A${r1(r * 0.55)} ${r1(r * 0.55)} 0 0 1 ${r1(x - r * 0.05)} ${r1(y - r * 0.55)}" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round"/></g>`).join('');
   return `<ellipse cx="${KB + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
-<g transform="translate(${KB} 0)"><g id="art-kidsbath-wall">${tiles}${decals}${shelf}<g transform="translate(${TOWEL_PEG.x - KB} ${TOWEL_PEG.y})">${PEG_RAIL_ART}</g></g>
+<g transform="translate(${KB} 0)"><g id="art-kidsbath-wall">${tiles}${decals}<g transform="translate(${SINK.x - KB} 0)">${mirror}${shelf}</g><g transform="translate(${TOWEL_PEG.x - KB} ${TOWEL_PEG.y})">${PEG_RAIL_ART}</g></g>
+<g id="art-kidsbath-sink" transform="translate(${SINK.x - KB} ${SINK.y})">${SINK_ART}</g>
 <g id="art-kidsbath-tub" transform="translate(${TUB.x - KB} ${TUB.y})">${TUB_ART}${foamArt('#fbfdff')}${floating}</g></g>`;
 }
 

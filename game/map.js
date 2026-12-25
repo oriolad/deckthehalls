@@ -72,6 +72,9 @@ const VANITY_Y = 372; // scene y of the cat room's grooming vanity top
 const TUB_RIM = 396; // scene y of the kids' bath tub's rim
 const TUB_FOOT = 500; // scene y where the tub's feet meet the floor
 const TUB_DEPTH = 40; // how far the tub stands in front of the back wall
+const SINK_RIM = 360; // scene y of the kids' bath sink's rim
+const SINK_FOOT = 482; // scene y where the sink's pedestal meets the floor
+const SINK_DEPTH = 20; // how far the sink stands in front of the back wall
 const LAWN_BACK = BACKYARD.ground + 20; // scene y of the front of the snowman yard's fence
 const SNOW_FOOT = SNOWMAN.y + SNOWMAN.foot; // scene y where the snowman meets the snow
 
@@ -189,9 +192,11 @@ ${upright(110, cutout(s, 'chair', [136, 396, 264, 548], ['l-chaircovers'], ['art
 ${block(12, 0, 0, 154, 36, 14, wood)}${upright(20, cutout(s, 'tree', [0, 170, 172, 476], [], ['art-catroom-tree']))}
 ${block(262, 0, 0, 124, 30, WALL_FOOT - VANITY_Y, wood)}${upright(30, cutout(s, 'vanity', [252, 330, 392, 476], [], ['art-catroom-vanity']))}`;
   },
-  // The tub stands out from the back wall under the window; towels hang on the wall's peg rail.
+  // The tub stands out from the back wall under the window, the sink beside it under the mirror; towels hang on
+  // the wall's peg rail.
   kidsbath: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 470], ['l-bathtowels', 'l-accents'], ['art-kidsbath-wall']))}
-${upright(TUB_DEPTH, cutout(s, 'tub', [70, 190, 330, 506], ['l-bubblebath'], ['art-kidsbath-tub']), TUB_FOOT)}`,
+${upright(SINK_DEPTH, cutout(s, 'sink', [10, 326, 100, 488], [], ['art-kidsbath-sink']), SINK_FOOT)}
+${upright(TUB_DEPTH, cutout(s, 'tub', [102, 190, 362, 506], ['l-bubblebath'], ['art-kidsbath-tub']), TUB_FOOT)}`,
   closet: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, room.furniture.closet.color)}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
@@ -225,7 +230,9 @@ function restingPlace(scene, x, y) {
     case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or the shelf, paper rack or sill
     case 'study': return y === DESK_Y ? [30, z] : [6, z]; // desk, or a wall shelf or the sill
     case 'catroom': return x < 170 ? [20, z] : x < 250 ? [4, z] : [30, z]; // the cat tree, the window sill or the vanity
-    case 'kidsbath': return y === TUB_RIM ? [TUB_DEPTH + 4, TUB_FOOT - y] : [6, z]; // tub rim, or the wall shelf or the sill
+    case 'kidsbath': // tub rim, sink rim, or the mirror shelf or the sill
+      if (y === TUB_RIM) return [TUB_DEPTH + 4, TUB_FOOT - y];
+      return y === SINK_RIM ? [SINK_DEPTH + 2, SINK_FOOT - y] : [6, z];
     case 'attic': return [20, z]; // trunk lid or the top box
     default: return [60, z];
   }

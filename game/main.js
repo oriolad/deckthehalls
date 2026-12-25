@@ -96,7 +96,7 @@ const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floo
 const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf, the paper rack or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
 const CATROOM_HINT = 'Tap to add · drag onto the cat tree, the vanity or the floor';
-const KIDSBATH_HINT = 'Tap to add · drag onto the tub, a shelf or the floor';
+const KIDSBATH_HINT = 'Tap to add · drag onto the tub, the sink, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
