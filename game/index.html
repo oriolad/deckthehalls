@@ -27,8 +27,10 @@
     <button id="mode-paint" aria-label="Paint the room" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="15" height="6.5" rx="1.8" fill="currentColor"/><path d="M18 6.2h2.2v6h-8.4v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><rect x="10.2" y="14.6" width="3.2" height="7" rx="1.2" fill="currentColor"/></svg></button>
   </div>
   <div id="cat-bar" hidden>
-    <button id="cat-treat" class="pill"><svg viewBox="-10 -10 20 12" aria-hidden="true"><path d="M-8 -3.5Q-2 -9 4 -3.5L8.5 -7V0L4 -3.5Q-2 2 -8 -3.5Z" fill="#e7a24e" stroke="#a8692e" stroke-width=".9" stroke-linejoin="round"/><circle cx="-4.5" cy="-4.2" r=".9" fill="#5a3518"/></svg>Treat</button>
-    <button id="cat-food" class="pill"><svg viewBox="-22 -25 44 28" aria-hidden="true"><ellipse cy="-14" rx="20" ry="5" fill="#e8495a" stroke="#8f1d2c" stroke-width="1.6"/><circle cx="-6" cy="-17" r="3.4" fill="#a8692e"/><circle cx="0" cy="-19" r="3.4" fill="#c98a4a"/><circle cx="6" cy="-17" r="3.4" fill="#8a5424"/><path d="M-20 -14Q0 -4 20 -14L16 -1Q0 2 -16 -1Z" fill="#d62839" stroke="#8f1d2c" stroke-width="1.6" stroke-linejoin="round"/></svg>Food</button>
+    <button id="cat-play" class="pill" data-scene="catroom"><svg viewBox="-14 -24 30 26" aria-hidden="true"><circle cy="-11" r="10" fill="#ff6fa8" stroke="#c94f80" stroke-width="1.2"/><path d="M-8 -16Q0 -7 8 -17M-9.4 -9Q0 -2 9.4 -10M-4 -20Q2 -12 4 -1.4" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4"/><path d="M9 -4Q13 -1 15 -2" stroke="#ff6fa8" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>Yarn</button>
+    <button id="cat-groom" class="pill" data-scene="catroom"><svg viewBox="-16 -16 32 32" aria-hidden="true"><g transform="rotate(-35)"><rect x="-2.4" y="2" width="4.8" height="14" rx="2.4" fill="#c06a35"/><rect x="-7" y="-12" width="14" height="15" rx="6" fill="#ff6fa8"/><path d="M-4.5 -12v-3M-1.5 -12v-3M1.5 -12v-3M4.5 -12v-3" stroke="#c94f80" stroke-width="1.4"/></g></svg>Groom</button>
+    <button id="cat-treat" class="pill" data-scene="kitchen"><svg viewBox="-10 -10 20 12" aria-hidden="true"><path d="M-8 -3.5Q-2 -9 4 -3.5L8.5 -7V0L4 -3.5Q-2 2 -8 -3.5Z" fill="#e7a24e" stroke="#a8692e" stroke-width=".9" stroke-linejoin="round"/><circle cx="-4.5" cy="-4.2" r=".9" fill="#5a3518"/></svg>Treat</button>
+    <button id="cat-food" class="pill" data-scene="kitchen"><svg viewBox="-22 -25 44 28" aria-hidden="true"><ellipse cy="-14" rx="20" ry="5" fill="#e8495a" stroke="#8f1d2c" stroke-width="1.6"/><circle cx="-6" cy="-17" r="3.4" fill="#a8692e"/><circle cx="0" cy="-19" r="3.4" fill="#c98a4a"/><circle cx="6" cy="-17" r="3.4" fill="#8a5424"/><path d="M-20 -14Q0 -4 20 -14L16 -1Q0 2 -16 -1Z" fill="#d62839" stroke="#8f1d2c" stroke-width="1.6" stroke-linejoin="round"/></svg>Food</button>
   </div>
   <button id="nav-prev" class="nav nav-prev" hidden><b aria-hidden="true">‹</b><span></span></button>
   <button id="nav-next" class="nav nav-next" hidden><span></span><b aria-hidden="true">›</b></button>
@@ -120,6 +122,33 @@
   </div>
 </div>
 
+<div id="salon" class="modal" hidden>
+  <div class="modal-card salon-card">
+    <button id="salon-x" class="modal-x" aria-label="Close">✕</button>
+    <h2 id="salon-title"></h2>
+    <svg id="salon-view" viewBox="-120 -172 240 200"></svg>
+    <nav id="salon-tabs" class="seg salon-seg">
+      <button data-stab="brush">Brush</button>
+      <button data-stab="fur">Fur</button>
+      <button data-stab="outfit">Outfits</button>
+      <button data-stab="name">Name</button>
+    </nav>
+    <div id="salon-pane">
+      <div id="salon-tiles"></div>
+      <div id="salon-mode" class="seg">
+        <button data-fmode="fur">Fur</button>
+        <button data-fmode="marks">Markings</button>
+      </div>
+      <div id="salon-sw" class="swatches"></div>
+      <div id="salon-name" class="name-row" hidden>
+        <input id="cat-name" type="text" maxlength="6" placeholder="Kitty" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Cat's name">
+        <button id="cat-dice" class="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="16.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="7.5" cy="16.5" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+      </div>
+      <p id="salon-hint"></p>
+    </div>
+  </div>
+</div>
+
 <div id="start" class="modal">
   <div class="start-card">
     <button id="start-x" class="modal-x" aria-label="Back to my house" hidden>✕</button>
@@ -134,7 +163,7 @@
       <h3>Name your house</h3>
       <div class="name-row">
         <input id="game-name" type="text" maxlength="30" placeholder="Type a name…" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="House name">
-        <button id="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g class="pips" fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+        <button id="dice" class="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g class="pips" fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
       </div>
       <p class="start-hint">Can’t type yet? Tap the dice!</p>
       <div class="modal-actions">

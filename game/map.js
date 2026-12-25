@@ -21,11 +21,12 @@ const CAP = '#f3ead8';
 // Rooms wrap around the house in the order the camera pans through them, ending out front in the yard before
 // the front door. Upstairs rooms float one storey up over the back of the house, clear of the ground floor's
 // walls; the bedroom's closet juts out past the house's right side and the book nook sits one row further
-// back, behind the landing. The kids' room sits behind the closet, the study beside it, and the wrapping room
-// behind the study. The attic floats another storey up, over the bedroom, clear of the book nook and kids' room.
+// back, behind the landing. The kids' room sits behind the closet, the study beside it, the wrapping room behind
+// the study and the cat room in front of it. The attic floats another storey up, over the bedroom, clear of the
+// book nook and kids' room.
 const CELLS = {
   tree: [0, 3], mantel: [0, 2], stairs: [0, 1], kitchen: [0, 0], dining: [1, 0], photo: [1, 1], powder: [1, 2], porch: [1, 3],
-  landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], kidsroom: [2, -1], craftroom: [3, -1], study: [3, 0], attic: [1, 0],
+  landing: [0, 0], bedroom: [1, 0], closet: [2, 0], booknook: [0, -1], kidsroom: [2, -1], craftroom: [3, -1], study: [3, 0], catroom: [3, 1], attic: [1, 0],
 };
 const STOREY = 760; // height of a floor above the one below, in the exploded view
 const SLAB = 24; // thickness of an upstairs floor
@@ -40,6 +41,7 @@ const CRAFT_FOOT = 522; // scene y where the wrapping room's worktable meets the
 const CRAFT_TABLE_DEPTH = 120;
 const DESK_Y = 376; // scene y of the study desk's top
 const CHAIR_FOOT = 542; // scene y where the study chair's casters meet the floor
+const VANITY_Y = 372; // scene y of the cat room's grooming vanity top
 const STEP_H = PORCH.step.foot - PORCH.step.front; // the doorstep's step and landing each rise one riser
 const STOOP_H = PORCH.landing.foot - PORCH.landing.front + STEP_H;
 
@@ -143,6 +145,13 @@ ${upright(CRAFT_TABLE_DEPTH, cutout(s, 'table', [76, 384, 324, 526], [], ['art-c
   study: (s) => `${upright(0, cutout(s, 'wall', [0, 40, 400, 372], ['l-corkboard', 'l-accents'], ['art-study-wall']))}
 ${block(66, 0, 0, 268, 44, WALL_FOOT - DESK_Y, '#5a3620', { top: '#6b4226' })}${upright(44, cutout(s, 'desk', [60, 296, 340, 474], [], ['art-study-desk']))}
 ${upright(110, cutout(s, 'chair', [136, 396, 264, 548], ['l-chaircovers'], ['art-study-chair']), CHAIR_FOOT)}`,
+  // The cat tree stands in the left corner, the vanity against the back wall under its mirror.
+  catroom: (s, room) => {
+    const wood = room.furniture.catroom.color;
+    return `${upright(0, cutout(s, 'wall', [0, 30, 400, 470], ['room-catname', 'l-accents'], ['art-catroom-wall']))}
+${block(12, 0, 0, 154, 36, 14, wood)}${upright(20, cutout(s, 'tree', [0, 170, 172, 476], [], ['art-catroom-tree']))}
+${block(262, 0, 0, 124, 30, WALL_FOOT - VANITY_Y, wood)}${upright(30, cutout(s, 'vanity', [252, 330, 392, 476], [], ['art-catroom-vanity']))}`;
+  },
   closet: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, room.furniture.closet.color)}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
@@ -171,6 +180,7 @@ function restingPlace(scene, x, y) {
     case 'kidsroom': return x < 210 ? [BUNK_DEPTH, z] : [y === 212 ? 4 : 30, z]; // a bunk, the window sill or the toy shelf
     case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or a shelf or sill
     case 'study': return y === DESK_Y ? [30, z] : [6, z]; // desk, or a wall shelf or the sill
+    case 'catroom': return x < 170 ? [20, z] : x < 250 ? [4, z] : [30, z]; // the cat tree, the window sill or the vanity
     case 'attic': return [20, z]; // trunk lid or the top box
     default: return [60, z];
   }
