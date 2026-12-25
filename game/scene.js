@@ -1,58 +1,62 @@
 // Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
 import { ITEM_DEFS, shade, starPoints, tone } from './items.js';
+import * as WINGS from './wings/index.js';
 
 export const VIEW_W = 400;
 export const VIEW_H = 620;
-const M = 400; // x offset of the mantel scene (three sections wide)
-const MC = M + VIEW_W; // x offset of the mantel's middle section, where the fireplace stands
-const S = 1600; // x offset of the staircase scene
-const K = 2000; // x offset of the kitchen scene
-const D = 2400; // x offset of the dining room scene
-const P = 2800; // x offset of the photo corner scene
-const B = 3200; // x offset of the powder room scene
-const LD = 3600; // x offset of the upstairs landing scene
-const BD = 4000; // x offset of the bedroom scene
-const CL = 4400; // x offset of the bedroom closet scene
-const BK = 4800; // x offset of the book nook scene
-const KR = 5200; // x offset of the kids' room scene
-const CR = 5600; // x offset of the wrapping room scene
-const ST = 6000; // x offset of the study scene
-const CT = 6400; // x offset of the cat room scene
-const KB = 6800; // x offset of the kids' bathroom scene
-const FD = 7600; // x offset of the front door scene, a scene's width past the house so no room shows beside it
-const AT = 8400; // x offset of the attic scene (three sections wide), a scene's width past the front door for the same reason
-const BY = 10000; // x offset of the snowman yard, a scene's width past the attic for the same reason
+// Every scene is three sections wide, each VIEW_W across, with its original artwork in the middle one. These are the
+// x offsets of each scene's middle section (the scene itself starts a section to the left): everything drawn or
+// placed `X + n` for n in 0–400 sits in the middle, n below 0 in the left section and n past 400 in the right one.
+const M = 1200; // mantel
+const S = 2400; // staircase
+const K = 3600; // kitchen
+const D = 4800; // dining room
+const P = 6000; // photo corner
+const B = 7200; // powder room
+const LD = 8400; // upstairs landing
+const BD = 9600; // bedroom
+const CL = 10800; // bedroom closet
+const BK = 12000; // book nook
+const KR = 13200; // kids' room
+const CR = 14400; // wrapping room
+const ST = 15600; // study
+const CT = 16800; // cat room
+const KB = 18000; // kids' bathroom
+const FD = 19600; // front door, a section past the house
+const AT = 21200; // attic, a section past the front door
+const AT0 = AT - VIEW_W; // the attic's left edge: its artwork is drawn across all three sections from here
+const BY = 22800; // snowman yard, a section past the attic
 
 /**
- * A room is one VIEW_W wide section unless it is `sections` wide (`w` in all). Portrait shows one section at a time;
- * landscape shows the whole room. `enter` is the main section: the one you arrive in by stairs, doorway or map, which
- * holds the stairs or hatch and is the one the house map shows.
+ * The scenes, three sections (`w`) wide. Portrait shows one section at a time; landscape shows the whole scene.
+ * `enter` is the main section, the middle one: you arrive in it by stairs, doorway or map, it holds the stairs or
+ * hatch, and it is the one the house map shows.
  */
 export const SCENES = [
-  { id: 'tree', name: 'Tree', x: 0 },
-  { id: 'mantel', name: 'Mantel', x: M, sections: 3, enter: 1 },
-  { id: 'stairs', name: 'Staircase', x: S },
-  { id: 'kitchen', name: 'Kitchen', x: K },
-  { id: 'dining', name: 'Dining Room', x: D },
-  { id: 'photo', name: 'Photo Corner', x: P },
-  { id: 'powder', name: 'Powder Room', x: B },
+  { id: 'tree', name: 'Tree', mid: 0 },
+  { id: 'mantel', name: 'Mantel', mid: M },
+  { id: 'stairs', name: 'Staircase', mid: S },
+  { id: 'kitchen', name: 'Kitchen', mid: K },
+  { id: 'dining', name: 'Dining Room', mid: D },
+  { id: 'photo', name: 'Photo Corner', mid: P },
+  { id: 'powder', name: 'Powder Room', mid: B },
   // Upstairs: walked left and right apart from the ground floor. The landing is reached `via` the staircase.
-  { id: 'landing', name: 'Landing', x: LD, floor: 1, via: 'stairs' },
-  { id: 'bedroom', name: 'Bedroom', x: BD, floor: 1 },
-  { id: 'closet', name: 'Closet', x: CL, floor: 1 },
-  { id: 'booknook', name: 'Book Nook', x: BK, floor: 1 },
-  { id: 'kidsroom', name: "Kids' Room", x: KR, floor: 1 },
-  { id: 'craftroom', name: 'Wrapping Room', x: CR, floor: 1 },
-  { id: 'study', name: 'Study', x: ST, floor: 1 },
-  { id: 'catroom', name: 'Cat Room', x: CT, floor: 1 },
-  { id: 'kidsbath', name: "Kids' Bath", x: KB, floor: 1 },
+  { id: 'landing', name: 'Landing', mid: LD, floor: 1, via: 'stairs' },
+  { id: 'bedroom', name: 'Bedroom', mid: BD, floor: 1 },
+  { id: 'closet', name: 'Closet', mid: CL, floor: 1 },
+  { id: 'booknook', name: 'Book Nook', mid: BK, floor: 1 },
+  { id: 'kidsroom', name: "Kids' Room", mid: KR, floor: 1 },
+  { id: 'craftroom', name: 'Wrapping Room', mid: CR, floor: 1 },
+  { id: 'study', name: 'Study', mid: ST, floor: 1 },
+  { id: 'catroom', name: 'Cat Room', mid: CT, floor: 1 },
+  { id: 'kidsbath', name: "Kids' Bath", mid: KB, floor: 1 },
   // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
-  { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
-  // Up through the landing's ceiling hatch, which comes up in the middle of the attic's three sections.
-  { id: 'attic', name: 'Attic', x: AT, floor: 2, via: 'landing', sections: 3, enter: 1 },
+  { id: 'porch', name: 'Front Door', mid: FD, outdoor: true },
+  // Up through the landing's ceiling hatch.
+  { id: 'attic', name: 'Attic', mid: AT, floor: 2, via: 'landing' },
   // Round the side of the house from the front door: the snowman out back. Outdoors too.
-  { id: 'backyard', name: 'Snowman Yard', x: BY, outdoor: true },
-].map((s) => ({ ...s, w: (s.sections ?? 1) * VIEW_W }));
+  { id: 'backyard', name: 'Snowman Yard', mid: BY, outdoor: true },
+].map((s) => ({ ...s, x: s.mid - VIEW_W, w: 3 * VIEW_W, sections: 3, enter: 1 }));
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 
 /** Which scene a world x coordinate belongs to. */
@@ -76,7 +80,7 @@ export const WINDOWS = [
 /** Where each scene's rug lies. */
 export const RUG_SPOTS = {
   tree: { x: 200, y: 574, s: 1 },
-  mantel: { x: MC + 200, y: 560, s: 1 },
+  mantel: { x: M + 200, y: 560, s: 1 },
   stairs: { x: S + 190, y: 556, s: 0.95 },
   kitchen: { x: K + 200, y: 566, s: 0.85 },
   dining: { x: D + 200, y: 552, s: 1.05 },
@@ -91,7 +95,7 @@ export const RUG_SPOTS = {
   study: { x: ST + 200, y: 576, s: 0.9 },
   catroom: { x: CT + 200, y: 574, s: 0.85 },
   kidsbath: { x: KB + 200, y: 566, s: 0.75 },
-  attic: { x: AT + 600, y: 584, s: 0.85 },
+  attic: { x: AT + 200, y: 584, s: 0.85 },
 };
 
 /** Where each scene's wall art hangs (its centre); the room styling picks the painting or photo wall. */
@@ -314,14 +318,14 @@ const SURFACES = {
     { x: [SINK.x - 34, SINK.x - 18], y: [SINK.y, SINK.y] }, // sink rim, left of the tap
   ],
   attic: [
-    { x: [AT + 456, AT + 528], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
-    { x: [AT + 700, AT + 740], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
-    { x: [AT + 24, AT + 1176], y: [564, 608] }, // floor in front of the hatch, all the way across
-    { x: [AT + 24, AT + 542], y: [496, 608] }, // floor left of the hatch
-    { x: [AT + 658, AT + 1176], y: [496, 608] }, // floor right of the hatch
-    { x: [AT + ATTIC.dresser.x0 + 14, AT + ATTIC.dresser.x1 - 14], y: [ATTIC.dresser.top, ATTIC.dresser.top] }, // dresser
-    { x: [AT + ATTIC.rocker.x - 24, AT + ATTIC.rocker.x + 24], y: [ATTIC.rocker.seat, ATTIC.rocker.seat] }, // rocking chair seat
-    ...ATTIC.shelf.shelves.map((y) => ({ x: [AT + ATTIC.shelf.x0 + 16, AT + ATTIC.shelf.x1 - 16], y: [y, y] })), // shelf unit
+    { x: [AT0 + 456, AT0 + 528], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
+    { x: [AT0 + 700, AT0 + 740], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
+    { x: [AT0 + 24, AT0 + 1176], y: [564, 608] }, // floor in front of the hatch, all the way across
+    { x: [AT0 + 24, AT0 + 542], y: [496, 608] }, // floor left of the hatch
+    { x: [AT0 + 658, AT0 + 1176], y: [496, 608] }, // floor right of the hatch
+    { x: [AT0 + ATTIC.dresser.x0 + 14, AT0 + ATTIC.dresser.x1 - 14], y: [ATTIC.dresser.top, ATTIC.dresser.top] }, // dresser
+    { x: [AT0 + ATTIC.rocker.x - 24, AT0 + ATTIC.rocker.x + 24], y: [ATTIC.rocker.seat, ATTIC.rocker.seat] }, // rocking chair seat
+    ...ATTIC.shelf.shelves.map((y) => ({ x: [AT0 + ATTIC.shelf.x0 + 16, AT0 + ATTIC.shelf.x1 - 16], y: [y, y] })), // shelf unit
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
@@ -347,6 +351,18 @@ const SURFACE_CATS = {
   attic: new Set(['figures']),
 };
 const onSurfaces = (cat, scene) => !!SURFACE_CATS[scene]?.has(cat);
+// The side sections' floors, and whatever stands there (wings/, drawn in section coordinates), join their scene's
+// surfaces. The attic's own artwork already fills its sides.
+const SIDE_FLOOR_TOP = { porch: 492, backyard: LAWN_BACK };
+for (const [id, list] of Object.entries(SURFACES)) {
+  const wing = WINGS[id];
+  if (!wing) continue;
+  const { x, mid } = SCENE[id];
+  const right = mid + VIEW_W;
+  const y = [SIDE_FLOOR_TOP[id] ?? 496, 608];
+  const place = (x0) => (s) => ({ x: [x0 + s.x[0], x0 + s.x[1]], y: s.y });
+  list.push({ x: [x + 24, x + VIEW_W - 24], y }, { x: [right + 24, right + VIEW_W - 24], y }, ...wing.surfaces.left.map(place(x)), ...wing.surfaces.right.map(place(right)));
+}
 // Bedroom peg rails: pajama hangers hook on anywhere along them.
 const PEG_RAILS = [
   { x: [BD + 40, BD + 108], y: 112 },
@@ -370,7 +386,7 @@ export const TABLE = { id: 'scene', backY: 440, frontY: 490, backL: D + 84, back
 export const PREVIEW_TABLE = { id: 'pv', backY: -16, frontY: 4, backL: -34, backR: 34, frontL: -44, frontR: 44, drop: 24 };
 /** Chandelier hanging points (centre candle cup) per scene, and the candle cups around it every style keeps. */
 export const CHANDELIERS = {
-  mantel: { x: MC + 200, y: 80 },
+  mantel: { x: M + 200, y: 80 },
   stairs: { x: S + 214, y: 104 },
   dining: { x: D + 200, y: 118 },
   closet: { x: CL + 200, y: 70 },
@@ -499,8 +515,8 @@ function catmull(points, seg = 12) {
 const ZONES = {
   garlands: { x: [CX, CX], y: [140, 440] },
   toppers: { x: [APEX.x, APEX.x], y: [APEX.y, APEX.y] },
-  stockings: { x: [MC + 70, MC + 318], y: [304, 304] },
-  wreaths: { x: [MC + 140, MC + 260], y: [110, 210] },
+  stockings: { x: [M + 70, M + 318], y: [304, 304] },
+  wreaths: { x: [M + 140, M + 260], y: [110, 210] },
   runners: { x: [S + 200, S + 200], y: [300, 300] },
   newel: { x: [NEWEL.x, NEWEL.x], y: [NEWEL.y, NEWEL.y] },
   tablecloths: { x: [D + 200, D + 200], y: [465, 465] },
@@ -535,16 +551,21 @@ const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
 // Floor band per scene for standing items' bottom anchor (the mantel's starts at the hearth; the landing's clears the stairwell).
 const FLOOR = {
   tree: { x: [44, 356], y: [508, 608] },
-  mantel: { x: [M + 24, M + 3 * VIEW_W - 24], y: [484, 608] },
+  mantel: { x: [M + 24, M + 376], y: [484, 608] },
   stairs: { x: [S + 24, S + 376], y: [496, 608] },
   photo: { x: [P + 56, P + 344], y: [492, 608] },
   landing: { x: [LD + 176, LD + 376], y: [496, 608] },
   kidsroom: { x: [KR + 24, KR + 376], y: [492, 608] },
   craftroom: { x: [CR + 24, CR + 376], y: [536, 608] },
   catroom: { x: [CT + 24, CT + 376], y: [492, 608] },
-  attic: { x: [AT + 24, AT + 1176], y: [564, 608] },
+  attic: { x: [AT + 24, AT + 376], y: [564, 608] },
 };
-const SHELF = { x: [MC + 60, MC + 340], y: [289, 289] };
+// A floor band reaching the sides of the middle section carries on across the side sections.
+for (const [id, f] of Object.entries(FLOOR)) {
+  const { x, mid, w } = SCENE[id];
+  f.x = [f.x[0] - mid <= 60 ? x + 24 : f.x[0], mid + VIEW_W - f.x[1] <= 60 ? x + w - 24 : f.x[1]];
+}
+const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
 const SHELF_DROP_Y = 400; // mantel pieces dragged below this leave the shelf for the floor
 const FLOOR_TOP = 470;
 
@@ -565,7 +586,7 @@ function zone(cat, scene, y) {
       if (scene === 'kitchen') return { x: [K + 200, K + 200], y: [36, 200] };
       if (scene === 'powder') return { x: [B + 200, B + 200], y: [36, 300] };
       if (scene === 'closet') return { x: [CL + 200, CL + 200], y: [36, 200] };
-      return { x: [MC + 200, MC + 200], y: [130, 300] };
+      return { x: [M + 200, M + 200], y: [130, 300] };
     default:
       return ZONES[cat];
   }
@@ -584,7 +605,7 @@ function stairSpot(x, y) {
 
 /** Where the first item of a category goes in a scene when there is an obvious spot. */
 export const DEFAULT_SPOT = {
-  mantel: { mgarlands: { x: MC + 200, y: 300 } },
+  mantel: { mgarlands: { x: M + 200, y: 300 } },
   stairs: { mgarlands: { x: S + 200, y: RAIL_REF + 12 } },
   kitchen: { mgarlands: { x: K + 200, y: 46 } },
   powder: { mgarlands: { x: B + 200, y: 46 } },
@@ -623,8 +644,13 @@ export function constrain(cat, x, y, scene) {
   return { x: clamp(x, z.x[0], z.x[1]), y: clamp(y, z.y[0], z.y[1]) };
 }
 
-/** A random valid anchor for a category (figurines start on a shelf or step, accents above the floor). */
-export function randomSpot(cat, scene) {
+/**
+ * A random valid anchor for a category (figurines start on a shelf or step, accents above the floor), inside `view`
+ * ([x0, x1]) where the category can go there.
+ */
+export function randomSpot(cat, scene, view = [-Infinity, Infinity]) {
+  const seen = ([a, b]) => b >= view[0] && a <= view[1];
+  const inView = ([a, b]) => (seen([a, b]) ? [Math.max(a, view[0]), Math.min(b, view[1])] : [a, b]);
   if (onTree(cat)) {
     const y = 120 + Math.random() * 330;
     return constrain(cat, CX + (Math.random() * 2 - 1) * treeHalfWidth(y), y);
@@ -638,16 +664,19 @@ export function randomSpot(cat, scene) {
     return railSpot(lerp(r.x, Math.random()));
   }
   if (onSurfaces(cat, scene)) {
-    const picks = RANDOM_SURFACE_FOR[cat] ?? RANDOM_SURFACE[scene];
-    const s = SURFACES[scene][picks[Math.floor(Math.random() * picks.length)]];
-    return snapSpot(scene, lerp(s.x, Math.random()), lerp(s.y, Math.random()));
+    // Mostly the favourite surfaces in view; failing those, any surface in view.
+    const all = SURFACES[scene];
+    const favourites = (RANDOM_SURFACE_FOR[cat] ?? RANDOM_SURFACE[scene]).map((i) => all[i]);
+    const pool = [favourites.filter((s) => seen(s.x)), all.filter((s) => seen(s.x)), favourites].find((p) => p.length);
+    const s = pool[Math.floor(Math.random() * pool.length)];
+    return snapSpot(scene, lerp(inView(s.x), Math.random()), lerp(s.y, Math.random()));
   }
   const z =
-    cat === 'figures' ? SHELF
+    cat === 'figures' ? (seen(SHELF.x) ? SHELF : FLOOR[scene])
     : cat === 'accents' ? { x: zone(cat, scene).x, y: [40, 440] }
     : cat === 'booth' ? { x: ZONES.booth.x, y: BOOTH_START_Y }
     : zone(cat, scene, 0);
-  return constrain(cat, lerp(z.x, Math.random()), lerp(z.y, Math.random()), scene);
+  return constrain(cat, lerp(inView(z.x), Math.random()), lerp(z.y, Math.random()), scene);
 }
 
 // ---------- paths ----------
@@ -704,7 +733,7 @@ export function garlandPoints(cat, x, y) {
     if (sceneAt(x) === 'powder') return swoops([B + 10, y], [B + 390, y], 4, 9);
     if (sceneAt(x) === 'closet') return swoops([CL + 10, y], [CL + 390, y], 4, 9);
     // Low enough and it drapes the whole shelf; higher up it spans the chimney breast.
-    return y >= 262 ? swoops([MC + 42, y], [MC + 358, y], 3, 12) : swoops([MC + 88, y], [MC + 312, y], 2, 14);
+    return y >= 262 ? swoops([M + 42, y], [M + 358, y], 3, 12) : swoops([M + 88, y], [M + 312, y], 2, 14);
   }
   const yl = y - 12;
   const yr = y + 12;
@@ -1543,7 +1572,7 @@ function fireplace(stone) {
       .map((k) => `<path d="M${150 + k * 26 + (i % 2) * 13} ${y}v14" stroke="#000" stroke-opacity=".25"/>`)
       .join('')}`)
     .join('');
-  return `<g transform="translate(${MC} 0)">
+  return `<g transform="translate(${M} 0)">
 <rect x="78" y="0" width="244" height="460" fill="#fff" opacity=".04"/>
 <rect x="78" y="0" width="7" height="460" fill="#000" opacity=".2"/><rect x="315" y="0" width="7" height="460" fill="#fff" opacity=".06"/>
 <ellipse class="fireglow" cx="200" cy="500" rx="190" ry="60" fill="url(#fire-glow)"/>
@@ -1606,6 +1635,9 @@ ${stepsArt(STEPS)}
 <circle cx="${r1(NEWEL_X)}" cy="${NEWEL.y + 6}" r="6.5" fill="#6b4226"/><circle cx="${r1(NEWEL_X - 2)}" cy="${NEWEL.y + 4}" r="2" fill="#a26a42"/>`;
 }
 
+/** A section's backdrop (drawn 0–400) in the middle, with mirror images of it in the side sections either side. */
+const mirrored = (art) => `${art}<g transform="scale(-1 1)">${art}</g><g transform="translate(${2 * VIEW_W} 0) scale(-1 1)">${art}</g>`;
+
 /** Out front: night sky over the roof's eave, and the snowy lawn with a path up to the doorstep (the facade is room styling). */
 function porch() {
   const { ground, step } = PORCH;
@@ -1617,11 +1649,13 @@ function porch() {
   const snowCap = `M0 14H400V24${Array.from({ length: 10 }, (_, i) => { const x = 400 - i * 40; return `Q${x - 10} ${i % 2 ? 31 : 28} ${x - 20} 25Q${x - 30} ${i % 2 ? 27 : 30} ${x - 40} 24`; }).join('')}Z`;
   const pathTop = step.foot;
   const flag = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r1(h / 3)}" fill="#b4bcc5" stroke="#98a2ad" stroke-width="1"/>`;
-  return `<g transform="translate(${FD} 0)">
-<rect width="400" height="${ground}" fill="url(#sky-g)"/>${starDots([[24, 8], [96, 5], [168, 10], [252, 6], [318, 11], [388, 7]])}<circle cx="356" cy="8" r="6" fill="#fdf3c8"/>
+  // Sky, eaves and snowy lawn run on across the side sections, the eaves mirrored so they meet the middle seamlessly.
+  const eaves = `${starDots([[24, 8], [96, 5], [168, 10], [252, 6], [318, 11], [388, 7]])}
 <rect x="-6" y="18" width="412" height="34" fill="#3b3f4a"/><path d="${shingles}" stroke="#2a2d35" stroke-width="1.4" fill="none"/><rect y="46" width="400" height="6" fill="#000" opacity=".25"/>
-<path d="${snowCap}" fill="#f4f8fc"/>
-<rect y="${ground}" width="400" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="8" fill="#9fb2c8" opacity=".35"/>
+<path d="${snowCap}" fill="#f4f8fc"/>`;
+  return `<g transform="translate(${FD} 0)">
+<rect x="${-VIEW_W}" width="${3 * VIEW_W}" height="${ground}" fill="url(#sky-g)"/>${mirrored(eaves)}<circle cx="356" cy="8" r="6" fill="#fdf3c8"/>
+<rect x="${-VIEW_W}" y="${ground}" width="${3 * VIEW_W}" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect x="${-VIEW_W}" y="${ground}" width="${3 * VIEW_W}" height="8" fill="#9fb2c8" opacity=".35"/>
 <ellipse cx="54" cy="560" rx="70" ry="10" fill="#fff" opacity=".7"/><ellipse cx="350" cy="584" rx="80" ry="11" fill="#fff" opacity=".7"/><ellipse cx="330" cy="520" rx="44" ry="6" fill="#d6e2ee" opacity=".6"/>
 <path d="M150 ${pathTop}H250L292 ${VIEW_H}H108Z" fill="#cfd6de"/>
 ${flag(152, pathTop + 6, 44, 12)}${flag(202, pathTop + 8, 46, 12)}${flag(146, pathTop + 26, 52, 15)}${flag(204, pathTop + 28, 50, 15)}
@@ -1631,7 +1665,7 @@ ${flag(138, pathTop + 50, 60, 18)}${flag(204, pathTop + 52, 58, 18)}${flag(126, 
 }
 
 /** Snow falling in front of the house. */
-const porchSnow = () => [0, 150, 300, 450].map((y, i) => flakes(FD + i * 9, 400 - i * 9, y, 16)).join('');
+const porchSnow = () => [0, 150, 300, 450].map((y, i) => flakes(FD - VIEW_W + i * 9, 3 * VIEW_W - i * 9, y, 48)).join('');
 
 // ---------- snowman yard ----------
 
@@ -1678,18 +1712,20 @@ function backyard() {
   const prints = [[54, 604], [72, 592], [86, 579], [104, 570], [118, 559], [136, 552]]
     .map(([x, y], i) => `<ellipse cx="${x + (i % 2 ? 5 : -5)}" cy="${y}" rx="4.4" ry="2.4" transform="rotate(-24 ${x} ${y})" fill="#b9cadd" opacity=".7"/>`)
     .join('');
+  // Sky, hills and snow run on across the side sections, the hills mirrored so they meet the middle seamlessly.
+  const skyline = `${starDots([[28, 112], [110, 40], [176, 92], [222, 30], [268, 120], [140, 150], [386, 160], [60, 196]])}${hills}`;
   return `<g transform="translate(${BY} 0)">
-<rect width="400" height="${ground}" fill="url(#sky-g)"/>${starDots([[28, 112], [110, 40], [176, 92], [222, 30], [268, 120], [140, 150], [386, 160], [60, 196]])}
+<rect x="${-VIEW_W}" width="${3 * VIEW_W}" height="${ground}" fill="url(#sky-g)"/>${mirrored(skyline)}
+<rect x="${-VIEW_W}" y="${ground}" width="${3 * VIEW_W}" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect x="${-VIEW_W}" y="${ground}" width="${3 * VIEW_W}" height="10" fill="#9fb2c8" opacity=".3"/>
 <circle cx="330" cy="74" r="34" fill="#fdf3c8" class="halo"/><circle cx="330" cy="74" r="16" fill="#fdf3c8"/><circle cx="325" cy="70" r="3" fill="#efe3b0"/><circle cx="335" cy="80" r="2.2" fill="#efe3b0"/>
-${hills}<g id="art-backyard-pines">${snowPine(34, ground - 2, 150, 76)}${snowPine(92, ground - 2, 108, 58)}${snowPine(318, ground - 2, 124, 64)}${snowPine(372, ground - 2, 170, 82)}</g>
-<rect y="${ground}" width="400" height="${VIEW_H - ground}" fill="url(#snow-g)"/><rect y="${ground}" width="400" height="10" fill="#9fb2c8" opacity=".3"/>
+<g id="art-backyard-pines">${snowPine(34, ground - 2, 150, 76)}${snowPine(92, ground - 2, 108, 58)}${snowPine(318, ground - 2, 124, 64)}${snowPine(372, ground - 2, 170, 82)}</g>
 <ellipse cx="60" cy="520" rx="74" ry="9" fill="#fff" opacity=".7"/><ellipse cx="344" cy="572" rx="70" ry="10" fill="#fff" opacity=".7"/><ellipse cx="330" cy="488" rx="44" ry="6" fill="#d6e2ee" opacity=".6"/>
 ${prints}
 </g>`;
 }
 
 /** Snow falling over the yard. */
-const backyardSnow = () => [0, 150, 300, 450].map((y, i) => flakes(BY + i * 9, 400 - i * 9, y, 16)).join('');
+const backyardSnow = () => [0, 150, 300, 450].map((y, i) => flakes(BY - VIEW_W + i * 9, 3 * VIEW_W - i * 9, y, 48)).join('');
 // Upstairs landing fixtures (local coordinates): the bedroom door's leaf and the stairwell opening down.
 const BEDROOM_DOOR = { x0: 178, x1: 262, top: 242 };
 const STAIRWELL = { x1: 150, top: 470 };
@@ -1854,8 +1890,8 @@ function attic(trunk) {
   // King posts frame the middle section, braced up to the collar beam that runs the length of the attic.
   const post = (x, dir) => `<path d="M${x} 136L${x + dir * 56} 74" stroke="${wood}" stroke-width="9"/><path d="M${x} 136L${x + dir * 56} 74" stroke="${dark}" stroke-width="9" opacity=".25" transform="translate(0 3)"/>
 <rect x="${x - 7}" y="74" width="14" height="396" fill="${wood}" stroke="${dark}" stroke-width="1.4"/><rect x="${x - 7}" y="74" width="3" height="396" fill="#a26a42"/>`;
-  return `${[200, 600, 1000].map((cx) => `<ellipse cx="${AT + cx}" cy="320" rx="220" ry="250" fill="url(#warm)"/>`).join('')}
-<g transform="translate(${AT} 0)">
+  return `${[200, 600, 1000].map((cx) => `<ellipse cx="${AT0 + cx}" cy="320" rx="220" ry="250" fill="url(#warm)"/>`).join('')}
+<g transform="translate(${AT0} 0)">
 <clipPath id="attic-win-clip"><circle cx="600" cy="158" r="36"/></clipPath>
 <g clip-path="url(#attic-win-clip)"><rect x="564" y="122" width="72" height="72" fill="url(#sky-g)"/>${starDots([[580, 140], [614, 134], [596, 152], [622, 160]])}<circle cx="584" cy="146" r="6" fill="#fdf3c8"/>
 ${flakes(564, 72, 118, 8)}<path d="M564 180Q586 170 604 176T636 172V194H564Z" fill="#eef4fb"/></g>
@@ -1888,7 +1924,7 @@ const EXITS = [
   { to: 'stairs', areas: [[LD, STAIRWELL.top, LD + STAIRWELL.x1, VIEW_H]] },
   { to: 'bedroom', areas: [[LD + BEDROOM_DOOR.x0, BEDROOM_DOOR.top, LD + BEDROOM_DOOR.x1, 470]] },
   { to: 'attic', areas: [[LD + HATCH.x0 - 10, 0, LD + HATCH.x1 + 10, CEILING_H + 4], [LD + HATCH.cord - 10, CEILING_H, LD + HATCH.cord + 10, HATCH.pull + 22]] },
-  { to: 'landing', areas: [[AT + ATTIC.hatch.x0 - 10, ATTIC.hatch.top - 30, AT + ATTIC.hatch.x1 + 10, ATTIC.hatch.bottom + 4]] },
+  { to: 'landing', areas: [[AT0 + ATTIC.hatch.x0 - 10, ATTIC.hatch.top - 30, AT0 + ATTIC.hatch.x1 + 10, ATTIC.hatch.bottom + 4]] },
 ];
 const SCENE_NAME = Object.fromEntries(SCENES.map((s) => [s.id, s.name]));
 
@@ -1901,8 +1937,17 @@ function exitsMarkup() {
 
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
-/** Furniture artwork per scene, drawn in the furniture color the room styling picks (into `art-<scene>`). */
-export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, landing, bedroom, closet, booknook: bookNook, catroom: catRoom, attic };
+/** What stands in a scene's side sections (wings/), drawn in the scene's furniture `color` where it has one. */
+function wingsArt(id, color) {
+  const wing = WINGS[id];
+  if (!wing) return '';
+  const { x, mid } = SCENE[id];
+  return `<g transform="translate(${x} 0)">${wing.left(color)}</g><g transform="translate(${mid + VIEW_W} 0)">${wing.right(color)}</g>`;
+}
+
+const ROOM_FURNITURE = { mantel: fireplace, kitchen, dining, powder: powderRoom, landing, bedroom, closet, booknook: bookNook, catroom: catRoom, attic };
+/** Furniture artwork per scene, side sections included, drawn in the furniture color the room styling picks (into `art-<scene>`). */
+export const FURNITURE_ART = Object.fromEntries(Object.entries(ROOM_FURNITURE).map(([id, art]) => [id, (color) => art(color) + wingsArt(id, color)]));
 
 /**
  * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too; scenes with
@@ -1933,7 +1978,8 @@ ${ITEM_DEFS}
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
 <g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}<g id="art-catroom"></g><g id="room-catname"></g>${kidsBath()}<g id="art-attic"></g>
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g>
-<g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g><g id="art-backyard-snow">${backyardSnow()}</g>
+<g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g>
+<g id="art-wings">${SCENES.filter((s) => !ROOM_FURNITURE[s.id]).map((s) => wingsArt(s.id)).join('')}</g><g id="art-backyard-snow">${backyardSnow()}</g>
 <g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}${SALON_SPOT}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;

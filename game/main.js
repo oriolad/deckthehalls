@@ -56,8 +56,9 @@ const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pant
 // kids' bath began: the kids' bath and every scene after it (front door, attic, snowman yard) moved one along.
 // Layout 9 widened the mantel and the attic to three sections, each old room becoming the middle one: their items
 // move into it, and every scene after the mantel moves along by the sections added.
+// Layout 10 widened every other scene to three sections the same way: each scene's items move into its middle section.
 // Each step moves items from one layout's coordinates to the next one's, so the positions here are where things were then.
-const LAYOUT = 9;
+const LAYOUT = 10;
 const OLD_BEDROOM_X = 2800;
 const LAYOUT4_BEDROOM_X = 3200;
 const OLD_PORCH_X = 4400;
@@ -73,6 +74,13 @@ function fromLayout8(it) {
   if (it.x < LAYOUT8_X.attic) return { ...it, x: it.x + 2 * VIEW_W };
   if (it.x < LAYOUT8_X.backyard) return { ...it, x: it.x + 3 * VIEW_W }; // into the attic's middle section
   return { ...it, x: it.x + 4 * VIEW_W };
+}
+// Where each scene began in layout 9, and how many sections wide it was.
+const LAYOUT9 = [['tree', 0], ['mantel', 400, 3], ['stairs', 1600], ['kitchen', 2000], ['dining', 2400], ['photo', 2800], ['powder', 3200], ['landing', 3600], ['bedroom', 4000], ['closet', 4400], ['booknook', 4800], ['kidsroom', 5200], ['craftroom', 5600], ['study', 6000], ['catroom', 6400], ['kidsbath', 6800], ['porch', 7600], ['attic', 8400, 3], ['backyard', 10000]];
+/** An item saved in layout 9, moved with its scene into that scene's middle section. */
+function fromLayout9(it) {
+  const [id, x0, sections = 1] = LAYOUT9.findLast(([, start]) => it.x >= start);
+  return { ...it, x: it.x - (sections > 1 ? x0 + VIEW_W : x0) + SCENE[id].mid };
 }
 /** An item placed in the front door or attic scene when they stood at `from`, moved along with its scene to `to`. */
 function outerMoved(it, from, to) {
@@ -273,6 +281,7 @@ function load(saved) {
       .map((it) => (layout < 7 ? outerMoved(it, LAYOUT6_X, LAYOUT7_X) : it))
       .map((it) => (layout < 8 && it.x >= LAYOUT7_KIDSBATH_X ? { ...it, x: it.x + VIEW_W } : it))
       .map((it) => (layout < 9 ? fromLayout8(it) : it))
+      .map((it) => (layout < 10 ? fromLayout9(it) : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
@@ -627,7 +636,7 @@ function autoPosition(cat) {
   let bestScore = -1;
   let anywhere;
   for (let k = 0; k < 40; k++) {
-    const c = randomSpot(cat, state.scene);
+    const c = randomSpot(cat, state.scene, [camX, camX + camW]);
     anywhere ??= c;
     if (c.x < camX || c.x > camX + camW) continue; // new things land where you can see them
     const same = here.filter((it) => layerOfItem(it) === layerAt(cat, c.y, state.scene));

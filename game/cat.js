@@ -20,7 +20,7 @@ const ROOM = Object.fromEntries(SCENES.map((s) => [s.id, s.x]));
 const ROOM_W = Object.fromEntries(SCENES.map((s) => [s.id, s.w]));
 const PERCHES = Object.entries(CAT_PERCHES).map(([id, p]) => ({ id, ...p, room: SCENES.findLast((s) => p.x >= s.x).id }));
 const PERCH = Object.fromEntries(PERCHES.map((p) => [p.id, p]));
-const BOWL = { x: ROOM.kitchen + 330, y: 600 };
+const BOWL = { x: SCENES.find((s) => s.id === 'kitchen').mid + 330, y: 600 };
 const MEAL = {
   treat: { ms: 1500, hearts: 3 },
   food: { ms: 3600, hearts: 6 },

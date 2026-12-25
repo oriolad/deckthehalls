@@ -363,10 +363,10 @@ ${tree ? `<path d="M${x + 22} ${y + h}l12 -44l12 44Z" fill="#1f5a33"/>${[[0, 14]
 <rect x="${p.x0 - p.flare}" y="${p.front}" width="${p.x1 - p.x0 + 2 * p.flare}" height="${p.foot - p.front}" fill="${fill}"/><rect x="${p.x0 - p.flare}" y="${p.front}" width="${p.x1 - p.x0 + 2 * p.flare}" height="2" fill="#fff" opacity=".35"/>`;
   return `<defs><radialGradient id="porch-pane-g" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#fff2c0"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs>
 <g transform="translate(${PORCH.x} 0)">
-${surface(sid, siding.color, trim, 'porch-siding', 0, 56, VIEW_W, ground - 56)}<rect y="56" width="${VIEW_W}" height="${ground - 56}" fill="url(#wall-shade)" opacity=".5"/>
-<rect y="46" width="${VIEW_W}" height="11" fill="${trim}"/><rect y="56" width="${VIEW_W}" height="6" fill="#9aa5ae"/><rect y="62" width="${VIEW_W}" height="4" fill="#000" opacity=".22"/>
+${surface(sid, siding.color, trim, 'porch-siding', -VIEW_W, 56, 3 * VIEW_W, ground - 56)}<rect x="${-VIEW_W}" y="56" width="${3 * VIEW_W}" height="${ground - 56}" fill="url(#wall-shade)" opacity=".5"/>
+<rect x="${-VIEW_W}" y="46" width="${3 * VIEW_W}" height="11" fill="${trim}"/><rect x="${-VIEW_W}" y="56" width="${3 * VIEW_W}" height="6" fill="#9aa5ae"/><rect x="${-VIEW_W}" y="62" width="${3 * VIEW_W}" height="4" fill="#000" opacity=".22"/>
 ${win(64, 90, 56, 70)}${win(172, 90, 56, 70)}${win(280, 90, 56, 70)}${win(26, 228, 64, 108, true)}${win(310, 228, 64, 108)}
-<rect y="444" width="${VIEW_W}" height="${ground - 444}" fill="#8f8a84"/><rect y="442" width="${VIEW_W}" height="4" fill="#a7a29b"/><path d="M0 457H400${Array.from({ length: 10 }, (_, i) => `M${i * 40 + 20} 446V457M${i * 40} 457V470`).join('')}" stroke="#77726c" stroke-width="1.2"/>
+<rect x="${-VIEW_W}" y="444" width="${3 * VIEW_W}" height="${ground - 444}" fill="#8f8a84"/><rect x="${-VIEW_W}" y="442" width="${3 * VIEW_W}" height="4" fill="#a7a29b"/><path d="M${-VIEW_W} 457H${2 * VIEW_W}${Array.from({ length: 30 }, (_, i) => `M${i * 40 - 380} 446V457M${i * 40 - 400} 457V470`).join('')}" stroke="#77726c" stroke-width="1.2"/>
 <path d="M128 216H272L200 174Z" fill="${trim}"/><path d="M144 211H256L200 182Z" fill="${shade(trim, -0.1)}"/><rect x="128" y="212" width="144" height="6" fill="${shade(trim, -0.18)}"/>
 <rect x="142" y="218" width="116" height="${ground - 218}" fill="${trim}"/><rect x="152" y="222" width="96" height="${ground - 222}" fill="#2a2420"/>
 <g transform="translate(${(PORCH.door.x0 + PORCH.door.x1) / 2} ${PORCH.door.top})">${optionOf(ROOM_PART.door, door).draw(dc, door.accent)}</g>

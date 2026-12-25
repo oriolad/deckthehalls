@@ -1,0 +1,19 @@
+// What stands in each scene's side sections (the attic draws its own).
+export { default as tree } from './tree.js';
+export { default as mantel } from './mantel.js';
+export { default as stairs } from './stairs.js';
+export { default as kitchen } from './kitchen.js';
+export { default as dining } from './dining.js';
+export { default as photo } from './photo.js';
+export { default as powder } from './powder.js';
+export { default as landing } from './landing.js';
+export { default as bedroom } from './bedroom.js';
+export { default as closet } from './closet.js';
+export { default as booknook } from './booknook.js';
+export { default as kidsroom } from './kidsroom.js';
+export { default as craftroom } from './craftroom.js';
+export { default as study } from './study.js';
+export { default as catroom } from './catroom.js';
+export { default as kidsbath } from './kidsbath.js';
+export { default as porch } from './porch.js';
+export { default as backyard } from './backyard.js';
