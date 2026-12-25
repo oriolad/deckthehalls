@@ -1,10 +1,16 @@
+import { CAT_NAME, createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
-import { ROOM_PART, ROOM_PARTS, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
+  BED_DROP,
+  BOOKCASES,
   DEFAULT_SPOT,
   LAYER_ORDER,
+  PREVIEW_BOOKCASE,
+  PREVIEW_BOOKCASE_ART,
   PREVIEW_GARLAND,
   PREVIEW_STAIRS_ART,
   PREVIEW_STEPS,
@@ -22,36 +28,58 @@ import {
   sceneMarkup,
 } from './scene.js';
 
-const STORE_KEY = 'deck-the-tree:v1';
 const PER_BOX = 3;
 const PAN_MS = 750;
+const DOOR_SLIDE = 80; // how far the view drifts while fading through the front door
 const SWIPE_PX = 60;
 const TAPPABLE = 'button, [data-room]'; // buttons and the rooms drawn on the house map
 const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
+const PET_STROKE = 24; // px a finger strokes the cat for each heart
+const FULL_MS = 2 * 60 * 1000; // after dinner the cat won't eat again for a while
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).filter((id) => ITEMS[id].cat === c.id)]));
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14 };
-// Save layout 2 lowered the dining table by 60 units; older saves carry what stood on it down with it.
-const LAYOUT = 2;
-const TABLE_DROP = 60;
-const DINING_STANDING = new Set(['settings', 'centerpieces', 'feast', 'figures']);
-const onOldTable = (it) =>
-  sceneAt(it.x) === 'dining' &&
-  DINING_STANDING.has(ITEMS[it.type].cat) &&
-  it.x >= TABLE.frontL && it.x <= TABLE.frontR &&
-  it.y >= TABLE.backY - TABLE_DROP && it.y <= TABLE.frontY - TABLE_DROP;
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50 };
+// Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
+// down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
+// Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
+// Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
+const LAYOUT = 5;
+const OLD_BEDROOM_X = 2800;
+const OLD_PORCH_X = 4400;
+const MOVES = [
+  {
+    layout: 2, scene: 'dining', dy: 60, cats: new Set(['settings', 'centerpieces', 'feast', 'figures']),
+    x: [TABLE.frontL, TABLE.frontR], y: [TABLE.backY - 60, TABLE.frontY - 60],
+  },
+  { layout: 3, scene: 'bedroom', dy: BED_DROP, cats: new Set(['pillows', 'bedtime', 'figures']), x: [-Infinity, Infinity], y: [350, 446] },
+];
+const movedY = (it, layout) =>
+  MOVES.reduce(
+    (y, m) =>
+      layout < m.layout && sceneAt(it.x) === m.scene && m.cats.has(ITEMS[it.type].cat) &&
+      it.x >= m.x[0] && it.x <= m.x[1] && it.y >= m.y[0] && it.y <= m.y[1]
+        ? y + m.dy
+        : y,
+    it.y,
+  );
 const KITCHEN_HINT = 'Tap to add · drag onto the counter, a shelf or the floor';
 const DINING_HINT = 'Tap to add · drag onto the table, sideboard, hutch or floor';
 const PHOTO_HINT = 'Tap to add · drag props around the set';
 const POWDER_HINT = 'Tap to add · drag onto the vanity, a shelf or the floor';
 const BEDROOM_HINT = 'Tap to add · drag onto the bed, a nightstand or the floor';
+const LANDING_HINT = 'Tap to add · drag onto a shelf, the hall table or the floor';
+const CLOSET_HINT = 'Tap to add · drag onto a shelf, the dresser or the floor';
+const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the floor';
+const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
+const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
   table: { world: TABLE, preview: PREVIEW_TABLE, previewArt: '' },
+  bookcase: { world: BOOKCASES, preview: PREVIEW_BOOKCASE, previewArt: PREVIEW_BOOKCASE_ART },
 };
 const HINTS = {
   toppers: 'Tap a topper to crown your tree',
@@ -88,6 +116,26 @@ const HINTS = {
   bedtime: BEDROOM_HINT,
   headboard: 'Tap to dress the headboard',
   'bedroom.figures': BEDROOM_HINT,
+  'landing.figures': LANDING_HINT,
+  books: BOOKNOOK_HINT,
+  shelfdecor: BOOKNOOK_HINT,
+  throws: 'Tap a throw to cozy up the armchair',
+  shelftrims: 'Tap to trim the bookcases',
+  'booknook.figures': BOOKNOOK_HINT,
+  outfits: 'Tap an outfit to try it on the dress form',
+  wraps: 'Tap to drape it over the outfit',
+  hats: 'Tap to top off the dress form',
+  wardrobe: 'Tap to add · drag along the rod to hang it',
+  accessories: CLOSET_HINT,
+  closetdecor: CLOSET_HINT,
+  'closet.figures': CLOSET_HINT,
+  'attic.figures': ATTIC_HINT,
+  'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
+  roofline: 'Tap to string lights along the roof',
+  doordecor: 'Tap to dress the front door',
+  doormats: 'Tap a mat to roll it out on the doorstep',
+  bushes: PORCH_HINT,
+  yard: PORCH_HINT,
   'powder.mgarlands': 'Tap to add · drag to drape it higher or lower',
   presents: 'Tap to add · or drag up onto the floor',
   stockings: 'Tap to add · or drag up to hang it',
@@ -116,14 +164,19 @@ const boxBtn = $('#box');
 const revealEl = $('#reveal');
 const prevBtn = $('#nav-prev');
 const nextBtn = $('#nav-next');
-const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), chandeliers: $('#room-chandeliers') };
+const upBtn = $('#nav-up');
+const downBtn = $('#nav-down');
+const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
 const roomUI = $('#roomui');
 const modePlay = $('#mode-play');
 const modePaint = $('#mode-paint');
+const heartsEl = $('#hearts');
+const catBar = $('#cat-bar');
 
-const state = load();
+const state = load(null);
+let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', bedroom: 'bedding' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', porch: 'doordecor', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -133,39 +186,44 @@ const ui = {
   roomOpen: false,
   roomTab: 'wall',
   roomMode: 'color', // which of the style's two colors the swatches edit
+  petting: null, // a finger stroking the cat
 };
 
 // ---------- persistence ----------
 
-function load() {
-  const fresh = { unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT };
-  let saved;
-  try {
-    saved = JSON.parse(localStorage.getItem(STORE_KEY));
-  } catch {
-    return fresh; // corrupt save: start over
-  }
+/** Game state from a save, or a fresh game when the save is missing or unusable. */
+function load(saved) {
+  const name = typeof saved?.name === 'string' ? saved.name : '';
+  const fresh = { name, unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT, cat: { hearts: 0, fedAt: 0 } };
   if (!saved || !Array.isArray(saved.items) || !Array.isArray(saved.unlocked)) return fresh;
+  const layout = saved.layout ?? 1;
   return {
+    name,
     unlocked: saved.unlocked.filter((id) => ITEMS[id]),
     // Re-fit saved positions so items follow furniture that has moved since they were placed.
     items: saved.items
       .filter((it) => ITEMS[it.type])
+      .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + SCENE.bedroom.x - OLD_BEDROOM_X } : it))
+      .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + SCENE.porch.x - OLD_PORCH_X } : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
-        const y = saved.layout !== LAYOUT && onOldTable(it) ? it.y + TABLE_DROP : it.y;
-        return { ...it, ...constrain(cat, it.x, y, sceneAt(it.x)) };
+        return { ...it, ...constrain(cat, it.x, movedY(it, layout), sceneAt(it.x)) };
       }),
     nextUid: saved.nextUid ?? 1,
     tips: saved.tips ?? {},
     scene: SCENE[saved.scene] ? saved.scene : 'tree',
     room: normalizeRoom(saved.room),
     layout: LAYOUT,
+    cat: { hearts: saved.cat?.hearts ?? 0, fedAt: saved.cat?.fedAt ?? 0 },
   };
 }
 
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+function save() {
+  if (!gameId) return;
+  state.played = Date.now();
+  writeGame(gameId, state);
+}
 
 // ---------- taps ----------
 
@@ -237,10 +295,13 @@ function preview(id, backed = true) {
 
 // ---------- camera ----------
 
+const camRect = $('#cam-rect');
 let camX = SCENE[state.scene].x;
-const setCam = (x) => {
+const setCam = (x, y = 0) => {
   camX = x;
-  svg.setAttribute('viewBox', `${x} 0 ${VIEW_W} ${VIEW_H}`);
+  svg.setAttribute('viewBox', `${x} ${y} ${VIEW_W} ${VIEW_H}`);
+  camRect.setAttribute('x', x);
+  camRect.setAttribute('y', y);
 };
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -253,16 +314,33 @@ function panTo(sceneId) {
   renderPanel();
   renderSelection();
   renderNav();
+  renderCatBar();
+  kitty.follow(sceneId);
   const from = camX;
   const to = SCENE[sceneId].x;
+  // Changing floors climbs: the room slides away vertically and the other floor's room slides in.
+  const climb = (SCENE[sceneId].floor ?? 0) - (sceneAtFloor(from) ?? 0);
+  // Going in or out the front door steps through it: the room fades out sliding on, the other fades in.
+  const door = !climb && !SCENE[sceneId].outdoor !== !SCENE[sceneAt(from)].outdoor;
   // Trips across the house (from the map) take a little longer than a step next door.
-  const dur = reducedMotion.matches ? 0 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
+  const dur = reducedMotion.matches ? 0 : climb || door ? PAN_MS * 1.3 : PAN_MS * Math.min(2, Math.sqrt(Math.abs(to - from) / VIEW_W));
   const t0 = performance.now();
   ui.panning = true;
   const step = (now) => {
     const t = dur ? Math.min(1, (now - t0) / dur) : 1;
-    setCam(from + (to - from) * ease(t));
+    if (climb) {
+      const p = ease(t) * 2;
+      if (p < 1) setCam(from, -climb * VIEW_H * p);
+      else setCam(to, climb * VIEW_H * (2 - p));
+    } else if (door) {
+      const p = ease(t) * 2;
+      const slide = Math.sign(to - from) * DOOR_SLIDE;
+      svg.style.opacity = Math.abs(1 - p);
+      if (p < 1) setCam(from + slide * p);
+      else setCam(to - slide * (2 - p));
+    } else setCam(from + (to - from) * ease(t));
     if (t < 1) return requestAnimationFrame(step);
+    svg.style.opacity = '';
     ui.panning = false;
     if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
       toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
@@ -271,21 +349,48 @@ function panTo(sceneId) {
   requestAnimationFrame(step);
 }
 
+const sceneAtFloor = (x) => SCENE[sceneAt(x)].floor;
+
+/** Where a side arrow leads: the next room along the current floor. */
+function neighbour(dir) {
+  const here = SCENE[state.scene];
+  const floor = SCENES.filter((s) => s.floor === here.floor);
+  return floor[floor.indexOf(here) + dir];
+}
+
 function panBy(dir) {
-  const i = SCENES.findIndex((s) => s.id === state.scene) + dir;
-  if (SCENES[i]) panTo(SCENES[i].id);
+  const to = neighbour(dir);
+  if (to) panTo(to.id);
+}
+
+/** The rooms a floor up and a floor down from the current one (ids, or undefined): a room is reached `via` the one below it. */
+function floorLinks() {
+  const here = SCENE[state.scene];
+  return { up: SCENES.find((s) => s.via === here.id)?.id, down: here.via };
 }
 
 function renderNav() {
-  const i = SCENES.findIndex((s) => s.id === state.scene);
-  prevBtn.hidden = i === 0;
-  nextBtn.hidden = i === SCENES.length - 1;
-  if (i > 0) prevBtn.querySelector('span').textContent = SCENES[i - 1].name;
-  if (i < SCENES.length - 1) nextBtn.querySelector('span').textContent = SCENES[i + 1].name;
+  for (const [btn, dir] of [[prevBtn, -1], [nextBtn, 1]]) {
+    const to = neighbour(dir);
+    btn.hidden = !to;
+    if (to) btn.querySelector('span').textContent = to.name;
+  }
+  const { up, down } = floorLinks();
+  upBtn.hidden = !up;
+  downBtn.hidden = !down;
+  if (up) upBtn.querySelector('span').textContent = `Upstairs · ${SCENE[up].name}`;
+  if (down) downBtn.querySelector('span').textContent = `Downstairs · ${SCENE[down].name}`;
 }
 
 prevBtn.addEventListener('tap', () => panBy(-1));
 nextBtn.addEventListener('tap', () => panBy(1));
+upBtn.addEventListener('tap', () => panTo(floorLinks().up));
+downBtn.addEventListener('tap', () => panTo(floorLinks().down));
+// Doorways in the scenes lead to other rooms.
+svg.addEventListener('tap', (e) => {
+  const exit = e.target.closest('.exit');
+  if (exit) panTo(exit.dataset.room);
+});
 
 // ---------- scene ----------
 
@@ -303,7 +408,7 @@ function itemInner(it) {
 
 function itemTransform(it) {
   const cat = catOf(it);
-  if (CAT[cat].kind) return ''; // garlands, runners and tablecloths are drawn in world coordinates
+  if (CAT[cat].kind) return ''; // garlands, runners, tablecloths and bookcase trims are drawn in world coordinates
   const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
   return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
 }
@@ -443,8 +548,10 @@ function renderRoom() {
   }
   roomEls.floor.innerHTML = floorMarkup(state.room.floor);
   roomEls.rugs.innerHTML = rugsMarkup(state.room.rug);
+  roomEls.art.innerHTML = artMarkup(state.room.art);
   roomEls.windows.innerHTML = windowsMarkup(state.room.curtains, state.room.windowDecor);
   roomEls.chandeliers.innerHTML = chandeliersMarkup(state.room.chandelier);
+  roomEls.porch.innerHTML = porchMarkup(state.room.door, state.room.siding);
 }
 
 const roomPartsHere = () => ROOM_PARTS.filter((p) => !p.scenes || p.scenes.includes(state.scene));
@@ -452,7 +559,7 @@ const roomValue = (part) => (part.perScene ? state.room[part.id][state.scene] : 
 
 function renderRoomPanel() {
   const parts = roomPartsHere();
-  if (!parts.some((p) => p.id === ui.roomTab)) ui.roomTab = 'wall';
+  if (!parts.some((p) => p.id === ui.roomTab)) ui.roomTab = parts[0].id;
   const part = ROOM_PART[ui.roomTab];
   const v = roomValue(part);
   const opt = optionOf(part, v);
@@ -662,6 +769,12 @@ for (const el of [trayEl, $('#sw-color'), $('#sw-accent'), $('#room-tray'), $('#
 
 svg.addEventListener('pointerdown', (e) => {
   if (ui.drag || ui.panning || !isPrimary(e)) return;
+  if (e.target.closest('.cat')) {
+    if (ui.selected) select(null);
+    ui.petting = { pid: e.pointerId, x: e.clientX, y: e.clientY };
+    petCat();
+    return;
+  }
   const el = e.target.closest('.item');
   if (!el) {
     ui.swipe = { pid: e.pointerId, x: e.clientX, y: e.clientY };
@@ -685,6 +798,12 @@ trayEl.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
+  const pet = ui.petting;
+  if (pet?.pid === e.pointerId && Math.hypot(e.clientX - pet.x, e.clientY - pet.y) >= PET_STROKE) {
+    pet.x = e.clientX;
+    pet.y = e.clientY;
+    if (document.elementFromPoint(e.clientX, e.clientY)?.closest('.cat')) petCat();
+  }
   const pend = ui.pending;
   if (pend && pend.pid === e.pointerId) {
     const dx = e.clientX - pend.x;
@@ -710,12 +829,15 @@ window.addEventListener('pointermove', (e) => {
 
 function endPointer(e) {
   if (ui.pending?.pid === e.pointerId) ui.pending = null;
+  if (ui.petting?.pid === e.pointerId) ui.petting = null;
   const sw = ui.swipe;
   if (sw?.pid === e.pointerId) {
     ui.swipe = null;
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (e.type === 'pointerup' && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) panBy(dx < 0 ? 1 : -1);
+    // A tap on the room calls the cat over (unless it went through a doorway).
+    else if (e.type === 'pointerup' && !ui.panning && Math.hypot(dx, dy) < TAP_SLOP) kitty.comeTo(toSvgPoint(e).x);
   }
   const d = ui.drag;
   if (!d || d.pid !== e.pointerId) return;
@@ -731,6 +853,52 @@ function endPointer(e) {
 }
 window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
+
+// ---------- the cat ----------
+
+const kitty = createCat($('#l-cat'), {
+  onHeart() {
+    state.cat.hearts++;
+    renderHearts(true);
+    save();
+  },
+  onAte(kind) {
+    if (kind === 'food') {
+      state.cat.fedAt = Date.now();
+      toast(`${CAT_NAME} cleaned the bowl. Yum!`);
+    }
+  },
+});
+
+function renderHearts(bump) {
+  heartsEl.textContent = `♥ ${state.cat.hearts}`;
+  heartsEl.setAttribute('aria-label', `${state.cat.hearts} heart${state.cat.hearts === 1 ? '' : 's'} from ${CAT_NAME}`);
+  if (!bump) return;
+  heartsEl.classList.remove('bump');
+  void heartsEl.offsetWidth; // restart the bump animation
+  heartsEl.classList.add('bump');
+}
+
+// Treats and food are kept in the kitchen.
+function renderCatBar() {
+  catBar.hidden = state.scene !== 'kitchen';
+}
+
+function petCat() {
+  kitty.pet();
+  if (state.tips.cat) return;
+  state.tips.cat = true;
+  save();
+  toast(`${CAT_NAME} loves pets! ${state.scene === 'kitchen' ? 'Try a treat or some food too' : 'Treats and food are in the kitchen'}`);
+}
+
+$('#cat-treat').addEventListener('tap', () => {
+  if (!kitty.giveTreat()) toast(`${CAT_NAME} is still munching…`);
+});
+$('#cat-food').addEventListener('tap', () => {
+  if (Date.now() - state.cat.fedAt < FULL_MS) toast(`${CAT_NAME} is full! Maybe just a treat?`);
+  else if (!kitty.serveFood()) toast(`${CAT_NAME} is still munching…`);
+});
 
 // ---------- unboxing ----------
 
@@ -869,6 +1037,8 @@ function snapshotSVG() {
   clone.setAttribute('width', VIEW_W * PHOTO_SCALE);
   clone.setAttribute('height', VIEW_H * PHOTO_SCALE);
   clone.querySelector('#l-sel').replaceChildren();
+  clone.querySelector('#exits').remove();
+  for (const el of clone.querySelectorAll('.heart-fx')) el.remove();
   for (const el of clone.querySelectorAll('.new')) el.classList.remove('new');
   const style = document.createElementNS(SVG_NS, 'style');
   style.textContent = PHOTO_CSS;
@@ -950,17 +1120,222 @@ $('#unbox-again').addEventListener('tap', () => openUnbox(ui.unbox.cat));
 $('#unbox-close').addEventListener('tap', closeUnbox);
 $('#unbox-x').addEventListener('tap', closeUnbox);
 
+// ---------- start menu ----------
+
+const startEl = $('#start');
+const startHome = $('#start-home');
+const startNew = $('#start-new');
+const savedList = $('#saved-list');
+const nameInput = $('#game-name');
+const diceBtn = $('#dice');
+const finePointer = matchMedia('(pointer: fine)');
+const PIPS = {
+  1: [[12, 12]],
+  2: [[7.5, 7.5], [16.5, 16.5]],
+  3: [[7.5, 7.5], [12, 12], [16.5, 16.5]],
+  4: [[7.5, 7.5], [16.5, 7.5], [7.5, 16.5], [16.5, 16.5]],
+  5: [[7.5, 7.5], [16.5, 7.5], [12, 12], [7.5, 16.5], [16.5, 16.5]],
+  6: [[7.5, 7], [16.5, 7], [7.5, 12], [16.5, 12], [7.5, 17], [16.5, 17]],
+};
+const HOUSE_ICON = `<svg viewBox="0 0 40 36" aria-hidden="true"><path d="M4 17 20 4l16 13" fill="none" stroke="#fff8ec" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 15v18h24V15L20 6Z" fill="var(--wall)"/><rect x="16.5" y="22" width="7" height="11" rx="1" fill="#fff8ec" opacity=".85"/>
+<path d="M8 15 20 6l12 9" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="13.5" r="2.2" fill="#e8b931"/></svg>`;
+const TRASH_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const DAY = 864e5;
+
+function playedWhen(t) {
+  if (!t) return '';
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Swap the house on screen for another game's (or a blank one when `id` is null). */
+function enterGame(id, saved) {
+  gameId = id;
+  Object.assign(state, load(saved));
+  ui.selected = null;
+  ui.roomOpen = false;
+  setCam(SCENE[state.scene].x);
+  renderRoom();
+  renderScene();
+  renderPanel();
+  renderNav();
+  renderHearts(false);
+  renderCatBar();
+  kitty.enter(state.scene);
+}
+
+function renderSaved() {
+  const games = listGames();
+  $('#saved-head').hidden = !games.length;
+  savedList.innerHTML = games
+    .map(({ id, data }) => {
+      const name = esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
+      const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
+      const when = playedWhen(data.played);
+      const now = id === gameId ? '<em>Playing now</em>' : '';
+      return `<li><button class="save-open" data-open="${esc(id)}"><span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+<span class="save-text"><b>${name}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span></button>
+<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${name}">${TRASH_ICON}</button></li>`;
+    })
+    .join('');
+}
+
+function showNewGame(on) {
+  startHome.hidden = on;
+  startNew.hidden = !on;
+  if (!on) return;
+  nameInput.value = '';
+  // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
+  if (finePointer.matches) nameInput.focus();
+}
+
+function openStart() {
+  if (ui.panning || ui.drag) return;
+  if (ui.selected) select(null);
+  renderSaved();
+  showNewGame(false);
+  $('#start-x').hidden = !gameId;
+  startEl.hidden = false;
+}
+
+function closeStart() {
+  nameInput.blur();
+  startEl.hidden = true;
+}
+
+function startPlaying(id, saved) {
+  enterGame(id, saved);
+  save();
+  closeStart();
+  if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);
+}
+
+function rollDice() {
+  const taken = listGames().map((g) => g.data.name);
+  nameInput.value = randomName([...taken, nameInput.value]);
+  const face = 1 + Math.floor(Math.random() * 6);
+  diceBtn.querySelector('.pips').innerHTML = PIPS[face].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9"/>`).join('');
+  diceBtn.classList.remove('roll');
+  void diceBtn.offsetWidth; // restart the tumble when rolled again mid-spin
+  diceBtn.classList.add('roll');
+}
+
+function createGame() {
+  const name = nameInput.value.trim() || randomName(listGames().map((g) => g.data.name));
+  startPlaying(newGameId(), { name });
+}
+
+$('#menu-btn').addEventListener('tap', openStart);
+$('#start-x').addEventListener('tap', closeStart);
+$('#new-game').addEventListener('tap', () => showNewGame(true));
+$('#new-back').addEventListener('tap', () => showNewGame(false));
+$('#new-start').addEventListener('tap', createGame);
+diceBtn.addEventListener('tap', rollDice);
+diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
+nameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') createGame();
+});
+savedList.addEventListener('tap', (e) => {
+  const open = e.target.closest('[data-open]');
+  const del = e.target.closest('[data-del]');
+  if (open) {
+    const saved = readGame(open.dataset.open);
+    if (saved) startPlaying(open.dataset.open, saved);
+  } else if (del) {
+    const name = del.closest('li').querySelector('b').textContent;
+    if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
+    deleteGame(del.dataset.del);
+    if (del.dataset.del === gameId) {
+      enterGame(null, null);
+      $('#start-x').hidden = true;
+    }
+    renderSaved();
+  }
+});
+
 window.addEventListener('keydown', (e) => {
+  if (!startEl.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!startNew.hidden) showNewGame(false);
+    else if (gameId) closeStart();
+    return;
+  }
   if (e.key === 'Escape') {
     if (!mapModal.hidden) closeMap();
     else if (!photoModal.hidden) closePhoto();
     else if (!modal.hidden) closeUnbox();
     else if (ui.roomOpen) setRoomOpen(false);
     else if (ui.selected) select(null);
-  } else if (modal.hidden && photoModal.hidden && mapModal.hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  } else if (!modal.hidden || !photoModal.hidden || !mapModal.hidden) {
+    return;
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     panBy(e.key === 'ArrowLeft' ? -1 : 1);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const to = floorLinks()[e.key === 'ArrowUp' ? 'up' : 'down'];
+    if (to) panTo(to);
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.exit')) {
+    e.preventDefault();
+    panTo(e.target.closest('.exit').dataset.room);
   }
 });
+
+// ---------- session ----------
+
+// Reloading a tab (including the dev server's live reload) picks up where it left off: the open game,
+// tray tabs and scroll, selection, room panel and map. A fresh tab starts at the start menu.
+const SESSION_KEY = 'deck-the-halls:session';
+
+window.addEventListener('pagehide', () => {
+  const session = {
+    gameId,
+    start: !startEl.hidden,
+    tabs: ui.tabs,
+    tray: trayEl.scrollLeft,
+    selected: ui.selected,
+    roomOpen: ui.roomOpen,
+    roomTab: ui.roomTab,
+    roomMode: ui.roomMode,
+    map: !mapModal.hidden,
+  };
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // storage unavailable: the next load starts at the start menu
+  }
+});
+
+/** Reopen this tab's game as it was before the reload; false when there is nothing to resume. */
+function resumeSession() {
+  let s;
+  try {
+    s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  } catch {
+    return false;
+  }
+  const saved = s?.gameId && readGame(s.gameId);
+  if (!saved) return false;
+  enterGame(s.gameId, saved);
+  for (const [scene, tab] of Object.entries(s.tabs ?? {})) {
+    if (SCENE[scene] && CAT[tab]?.scenes.includes(scene)) ui.tabs[scene] = tab;
+  }
+  ui.roomTab = ROOM_PART[s.roomTab] ? s.roomTab : ui.roomTab;
+  ui.roomMode = s.roomMode === 'accent' ? 'accent' : 'color';
+  if (s.roomOpen) setRoomOpen(true);
+  else if (s.selected && byUid(s.selected)) select(s.selected);
+  else renderPanel();
+  trayEl.scrollLeft = s.tray ?? 0;
+  if (s.start) {
+    openStart();
+  } else {
+    closeStart(); // the start menu shows on load until a game is picked
+    if (s.map) openMap();
+  }
+  return true;
+}
 
 // ---------- boot ----------
 
@@ -969,4 +1344,7 @@ renderRoom();
 renderScene();
 renderPanel();
 renderNav();
-if (!state.unlocked.length) setTimeout(() => toast('Your decorations are boxed up. Tap a box to unpack!'), 500);
+renderHearts(false);
+renderCatBar();
+kitty.enter(state.scene);
+if (!resumeSession()) openStart();

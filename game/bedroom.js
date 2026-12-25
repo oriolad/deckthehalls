@@ -15,7 +15,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 const edgeOf = (c) => shade(c, -0.35);
 const colAt = (c, i) => (c === MULTI ? RAINBOW[i % RAINBOW.length] : c);
 const SHADOW = (rx) => `<ellipse rx="${rx}" ry="2.4" fill="#000" opacity=".22"/>`;
-export const SHEET = '#fbfaf6';
+const SHEET = '#fbfaf6';
 
 /** A repeating pattern whose id carries its colors, so previews and the room never share an id with different content. */
 function pattern(style, cols, w, h, body, rotate = 0) {

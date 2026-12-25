@@ -36,9 +36,11 @@ header {
   padding: calc(env(safe-area-inset-top) + 10px) 14px 6px;
 }
 h1 { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: 19px; white-space: nowrap; }
-.logo { width: 22px; height: 26px; }
-#progress {
+h1 .title { overflow: hidden; text-overflow: ellipsis; }
+.logo { flex: none; width: 22px; height: 26px; }
+#progress, #hearts {
   font-size: 12px;
+  white-space: nowrap;
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 999px;
@@ -106,12 +108,26 @@ body.dragging, body.dragging #scene .item { cursor: grabbing; }
 .nav b { font-size: 22px; line-height: 1; }
 .nav-next { right: 0; border-radius: 999px 0 0 999px; padding-right: 8px; }
 .nav-prev { left: 0; border-radius: 0 999px 999px 0; padding-left: 8px; }
+.nav-floor { left: 50%; border-radius: 999px; padding: 6px 14px 6px 10px; min-height: 40px; transform: translateX(-50%); }
+.nav-up { top: 10px; }
+.nav-down { top: auto; bottom: 12px; }
+.nav-floor b { font-size: 13px; }
 body.dragging .nav { opacity: 0; pointer-events: none; }
 
-#map-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
+/* Doorways in the scenes that lead to other rooms (drawn in scene units, so they pan with the room). */
+.exit { cursor: pointer; outline: none; }
+.exit:focus-visible rect { stroke: #e8b931; stroke-width: 3; }
+body.dragging #exits { pointer-events: none; }
+
+/* ---------- the cat ---------- */
+
+#hearts { color: #ff8fb1; }
+#hearts.bump { animation: bump .3s ease-out; }
+@keyframes bump { 40% { transform: scale(1.18); } }
+
+#cat-bar { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+body.dragging #cat-bar { opacity: 0; pointer-events: none; }
+.pill {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -125,14 +141,44 @@ body.dragging .nav { opacity: 0; pointer-events: none; }
   font-weight: 800;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
 }
-#map-btn svg { width: 20px; height: 20px; }
-body.dragging #map-btn { opacity: 0; pointer-events: none; }
+.pill svg { width: 24px; height: 18px; }
+
+#scene .cat { cursor: pointer; }
+.cat-tail { animation: tail-sway 2.8s ease-in-out infinite alternate; }
+.cat.pet .cat-tail { animation-duration: .45s; }
+@keyframes tail-sway { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+.cat-eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.cat.walk .leg-a, .cat.run .leg-a { animation: stride .5s ease-in-out infinite alternate; }
+.cat.walk .leg-b, .cat.run .leg-b { animation: stride .5s ease-in-out infinite alternate-reverse; }
+.cat.run .cat-leg { animation-duration: .18s; }
+@keyframes stride { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+.cat.walk .cat-body { animation: trot .25s ease-in-out infinite alternate; }
+.cat.run .cat-body { animation: trot .09s ease-in-out infinite alternate; }
+@keyframes trot { to { transform: translateY(-1.4px); } }
+.cat.eat .cat-head { animation: munch .28s ease-in-out infinite alternate; }
+@keyframes munch { to { transform: translateY(1.6px) rotate(-4deg); } }
+.cat.pet .cat-head { animation: nuzzle .6s ease-in-out infinite alternate; }
+@keyframes nuzzle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.heart-fx, .cat-bowl, .cat-treats { pointer-events: none; }
+.heart-fx path { transform-box: fill-box; transform-origin: center; animation: heart-rise 1.3s ease-out forwards; }
+@keyframes heart-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(.3); }
+  18% { opacity: 1; transform: translate(0, -8px) scale(1.2); }
+  100% { opacity: 0; transform: translate(var(--dx), -66px) scale(.85); }
+}
+.treat-drop { animation: treat-drop .55s cubic-bezier(.4, 0, .6, 1); }
+@keyframes treat-drop {
+  0% { transform: translateY(-110px) rotate(-260deg); }
+  70% { transform: translateY(0) rotate(0); }
+  85% { transform: translateY(-6px); }
+}
 
 /* Decorate / paint switch: the lit half shows which mode the game is in. */
 #mode {
   position: absolute;
   top: 10px;
-  right: 10px;
+  left: 10px;
   display: flex;
   gap: 3px;
   padding: 4px;
@@ -159,7 +205,7 @@ body.dragging #map-btn { opacity: 0; pointer-events: none; }
 body.dragging #mode { opacity: 0; pointer-events: none; }
 
 /* Paint mode wears purple: page, a glowing frame around the room, and the panel. */
-#map-btn, #mode, .nav { z-index: 1; }
+#mode, #cat-bar, .nav { z-index: 1; }
 body.painting { background: #2a1f4d; }
 body.painting #stage::after {
   content: '';
@@ -181,6 +227,13 @@ body.painting #panel { background: #f3eeff; }
   50% { transform: scale(.93, 1.08) skewX(3deg); }
   100% { transform: scale(1.05, .93) skewX(-3deg); }
 }
+/* The landing's attic pull-cord sways gently from where it leaves the hatch. */
+.pullcord {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sway 3.2s ease-in-out infinite alternate;
+}
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 
@@ -394,6 +447,80 @@ body.dragging #trash { display: flex; }
   transform: rotate(-1.5deg);
 }
 
+/* ---------- start menu ---------- */
+
+#start {
+  z-index: 30;
+  background: radial-gradient(circle at 50% 0, #24406a, #10201f 70%);
+  backdrop-filter: none;
+}
+.start-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 400px);
+  max-height: calc(100dvh - 40px);
+  padding: 20px 18px 18px;
+  border-radius: 26px;
+  background: #fff8ec;
+  color: #3b2a1e;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+}
+.start-logo { width: 52px; height: 60px; margin: 0 auto; }
+.start-card h2 { margin: 2px 0 14px; font-size: 26px; }
+.start-card h3 { margin: 0 0 8px; font-size: 16px; }
+#start-home { display: flex; flex-direction: column; min-height: 0; }
+.start-big { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; font-size: 18px; }
+.start-big svg { width: 22px; height: 22px; }
+#saved-head { margin-top: 18px; text-align: left; color: #8a7462; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+#saved-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; touch-action: pan-y; }
+#saved-list li { display: flex; gap: 6px; }
+.save-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 18px;
+  background: #f1e3cc;
+  color: inherit;
+  text-align: left;
+}
+.save-open:active, .save-del:active { transform: scale(.97); }
+.save-house { display: grid; place-items: center; flex: none; width: 50px; height: 46px; border-radius: 14px; background: linear-gradient(#24406a, #3d6a9e); }
+.save-house svg { width: 40px; height: 36px; }
+.save-text { display: flex; flex-direction: column; min-width: 0; }
+.save-text b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-text small { font-size: 12px; font-weight: 700; color: #8a7462; }
+.save-text em { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #1f7a45; color: #fff; font-style: normal; font-size: 10.5px; }
+.save-del { flex: none; display: grid; place-items: center; width: 44px; border: 0; border-radius: 18px; background: #fbe0e0; color: #b3202e; }
+.save-del svg { width: 20px; height: 20px; }
+.name-row { display: flex; gap: 8px; align-items: center; }
+#game-name {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0 14px;
+  border: 2px solid #e3d2b4;
+  border-radius: 16px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#game-name:focus { outline: none; border-color: #1f7a45; }
+#dice { flex: none; width: 64px; height: 64px; padding: 4px; border: 0; background: none; }
+#dice svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 0 #8f1420); }
+#dice.roll svg { animation: roll .55s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes roll { from { transform: rotate(-300deg) scale(.6); } }
+.start-hint { margin: 8px 0 0; font-size: 13px; color: #8a7462; }
+
 /* ---------- house map ---------- */
 
 #map { padding: 10px; }
@@ -581,10 +708,13 @@ body.dragging #trash { display: flex; }
 #roomui .sw.on { box-shadow: 0 0 0 3px #7a4fd6; }
 .room-none { margin: 6px 14px; font-size: 12px; color: #9a8470; }
 
-@media (max-width: 420px) {
-  h1 { font-size: 16px; }
+@media (max-width: 480px) {
+  header { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  h1 { gap: 4px; font-size: 15px; }
+  #progress, #hearts { padding: 4px 8px; font-size: 11px; }
+  .ghost.icon { width: 30px; }
 }
-@media (max-width: 350px) {
+@media (max-width: 390px) {
   h1 .title { display: none; }
 }
 
