@@ -176,7 +176,7 @@ function restingPlace(scene, x, y) {
       return y === 340 ? [38, 140] : [10, z];
     case 'closet': return y === 350 ? [15, 120] : [10, z]; // dresser top, or a wardrobe shelf
     case 'kidsroom': return x < 210 ? [BUNK_DEPTH, z] : [y === 212 ? 4 : 30, z]; // a bunk, the window sill or the toy shelf
-    case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or a shelf or sill
+    case 'craftroom': return y >= 392 ? [CRAFT_TABLE_DEPTH + y - 396, CRAFT_FOOT - y] : [10, z]; // worktable, or the shelf, paper rack or sill
     case 'study': return y === DESK_Y ? [30, z] : [6, z]; // desk, or a wall shelf or the sill
     case 'kidsbath': return y === TUB_RIM ? [TUB_DEPTH + 4, TUB_FOOT - y] : [6, z]; // tub rim, or the wall shelf or the sill
     case 'attic': return [20, z]; // trunk lid or the top box

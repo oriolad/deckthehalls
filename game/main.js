@@ -15,6 +15,7 @@ import {
   PREVIEW_STAIRS_ART,
   PREVIEW_STEPS,
   PREVIEW_TABLE,
+  ROLL_RISE,
   SCENES,
   STEPS,
   TABLE,
@@ -23,6 +24,7 @@ import {
   constrain,
   garlandPoints,
   isOnFloor,
+  onRackDowel,
   randomSpot,
   sceneAt,
   sceneMarkup,
@@ -86,7 +88,7 @@ const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the fl
 const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
 const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
-const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf or the floor';
+const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf, the paper rack or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
 const KIDSBATH_HINT = 'Tap to add · drag onto the tub, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
@@ -294,6 +296,8 @@ window.addEventListener('click', (e) => e.detail === 0 && e.target.closest('butt
 const catOf = (it) => ITEMS[it.type].cat;
 const layerAt = (cat, y, scene) => (isOnFloor(cat, y, scene) ? 'floor' : (CAT[cat].layer ?? cat));
 const layerOfItem = (it) => layerAt(catOf(it), it.y, sceneAt(it.x));
+/** How far an item is drawn above its spot: things standing on the paper rack sit on the rolls when paper is loaded. */
+const liftOf = (it) => (onRackDowel(it.x, it.y) && layerOfItem(it) === 'floor' && state.items.some((p) => catOf(p) === 'paperrolls') ? ROLL_RISE : 0);
 const isGarland = (cat) => CAT[cat].kind === 'garland';
 const isSlot = (cat) => !!CAT[cat].slot;
 const byUid = (uid) => state.items.find((it) => it.uid === uid);
@@ -441,7 +445,7 @@ function itemInner(it) {
 function itemTransform(it) {
   const cat = catOf(it);
   if (CAT[cat].kind) return ''; // garlands, runners, tablecloths and bookcase trims are drawn in world coordinates
-  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
+  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round((it.y - liftOf(it)) * 10) / 10})`;
   return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
 }
 
@@ -1022,7 +1026,7 @@ mapView.style.setProperty('--aspect', MAP_ASPECT);
 function openMap() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  const items = state.items.map((it) => ({ ...it, scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
+  const items = state.items.map((it) => ({ ...it, y: it.y - liftOf(it), scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
   const labels = SCENES.map((s) => {
     const { left, top } = labelSpot(s.id);
     const here = s.id === state.scene;
@@ -1157,7 +1161,10 @@ $('#unbox-x').addEventListener('tap', closeUnbox);
 const startEl = $('#start');
 const startHome = $('#start-home');
 const startNew = $('#start-new');
+const startSettings = $('#start-settings');
+const settingsBtn = $('#settings-btn');
 const savedList = $('#saved-list');
+const manageList = $('#manage-list');
 const nameInput = $('#game-name');
 const diceBtn = $('#dice');
 const finePointer = matchMedia('(pointer: fine)');
@@ -1200,37 +1207,53 @@ function enterGame(id, saved) {
   kitty.enter(state.scene);
 }
 
+const saveName = (data) => esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
+
+/** A saved game's house, name and progress, as shown in the start menu and the settings. */
+function saveFace(id, data) {
+  const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
+  const when = playedWhen(data.played);
+  const now = id === gameId ? '<em>Playing now</em>' : '';
+  return `<span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+<span class="save-text"><b>${saveName(data)}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span>`;
+}
+
 function renderSaved() {
   const games = listGames();
   $('#saved-head').hidden = !games.length;
-  savedList.innerHTML = games
-    .map(({ id, data }) => {
-      const name = esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
-      const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
-      const when = playedWhen(data.played);
-      const now = id === gameId ? '<em>Playing now</em>' : '';
-      return `<li><button class="save-open" data-open="${esc(id)}"><span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
-<span class="save-text"><b>${name}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span></button>
-<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${name}">${TRASH_ICON}</button></li>`;
-    })
+  savedList.innerHTML = games.map(({ id, data }) => `<li><button class="save-open" data-open="${esc(id)}">${saveFace(id, data)}</button></li>`).join('');
+}
+
+/** The settings' saved games tab: every game with a button to delete it. */
+function renderManage() {
+  const games = listGames();
+  $('#manage-hint').hidden = !games.length;
+  $('#manage-empty').hidden = !!games.length;
+  manageList.innerHTML = games
+    .map(({ id, data }) => `<li><span class="save-open">${saveFace(id, data)}</span>
+<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${saveName(data)}">${TRASH_ICON}</button></li>`)
     .join('');
 }
 
-function showNewGame(on) {
-  startHome.hidden = on;
-  startNew.hidden = !on;
-  if (!on) return;
-  nameInput.value = '';
-  // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
-  if (finePointer.matches) nameInput.focus();
+/** Show one page of the start menu: 'home' (new game and saved games), 'new' (name the house) or 'settings'. */
+function showStartView(view) {
+  startHome.hidden = view !== 'home';
+  startNew.hidden = view !== 'new';
+  startSettings.hidden = view !== 'settings';
+  settingsBtn.hidden = view !== 'home';
+  if (view === 'home') renderSaved();
+  else if (view === 'settings') renderManage();
+  else {
+    nameInput.value = '';
+    // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
+    if (finePointer.matches) nameInput.focus();
+  }
 }
 
 function openStart() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  renderSaved();
-  showNewGame(false);
-  $('#start-x').hidden = !gameId;
+  showStartView('home');
   startEl.hidden = false;
 }
 
@@ -1262,9 +1285,10 @@ function createGame() {
 }
 
 $('#menu-btn').addEventListener('tap', openStart);
-$('#start-x').addEventListener('tap', closeStart);
-$('#new-game').addEventListener('tap', () => showNewGame(true));
-$('#new-back').addEventListener('tap', () => showNewGame(false));
+$('#new-game').addEventListener('tap', () => showStartView('new'));
+$('#new-back').addEventListener('tap', () => showStartView('home'));
+settingsBtn.addEventListener('tap', () => showStartView('settings'));
+$('#settings-back').addEventListener('tap', () => showStartView('home'));
 $('#new-start').addEventListener('tap', createGame);
 diceBtn.addEventListener('tap', rollDice);
 diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
@@ -1273,26 +1297,24 @@ nameInput.addEventListener('keydown', (e) => {
 });
 savedList.addEventListener('tap', (e) => {
   const open = e.target.closest('[data-open]');
+  if (!open) return;
+  const saved = readGame(open.dataset.open);
+  if (saved) startPlaying(open.dataset.open, saved);
+});
+manageList.addEventListener('tap', (e) => {
   const del = e.target.closest('[data-del]');
-  if (open) {
-    const saved = readGame(open.dataset.open);
-    if (saved) startPlaying(open.dataset.open, saved);
-  } else if (del) {
-    const name = del.closest('li').querySelector('b').textContent;
-    if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
-    deleteGame(del.dataset.del);
-    if (del.dataset.del === gameId) {
-      enterGame(null, null);
-      $('#start-x').hidden = true;
-    }
-    renderSaved();
-  }
+  if (!del) return;
+  const name = del.closest('li').querySelector('b').textContent;
+  if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
+  deleteGame(del.dataset.del);
+  if (del.dataset.del === gameId) enterGame(null, null);
+  renderManage();
 });
 
 window.addEventListener('keydown', (e) => {
   if (!startEl.hidden) {
     if (e.key !== 'Escape') return;
-    if (!startNew.hidden) showNewGame(false);
+    if (startHome.hidden) showStartView('home');
     else if (gameId) closeStart();
     return;
   }
