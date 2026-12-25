@@ -41,21 +41,23 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, bathtoys: -20 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
 // Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
-// Layout 6 put the kids' room, wrapping room and study upstairs where the front door and attic were: those two
-// scenes' items move along with them.
-const LAYOUT = 6;
+// Layout 6 put the kids' room, wrapping room and study upstairs where the front door and attic were, and layout 7
+// the kids' bath after them: those two scenes' items move along with them.
+const LAYOUT = 7;
 const OLD_BEDROOM_X = 2800;
 const OLD_PORCH_X = 4400;
 const LAYOUT5_X = { porch: 4800, attic: 5600 };
-/** An item saved in layout 5 past the book nook, moved along with the front door or attic scene it was placed in. */
-function fromLayout5(it) {
-  const id = it.x >= LAYOUT5_X.attic ? 'attic' : it.x >= LAYOUT5_X.porch ? 'porch' : null;
-  return id ? { ...it, x: it.x + SCENE[id].x - LAYOUT5_X[id] } : it;
+const LAYOUT6_X = { porch: 6000, attic: 6800 };
+const LAYOUT7_X = { porch: SCENE.porch.x, attic: SCENE.attic.x };
+/** An item placed in the front door or attic scene when they stood at `from`, moved along with its scene to `to`. */
+function outerMoved(it, from, to) {
+  const id = it.x >= from.attic ? 'attic' : it.x >= from.porch ? 'porch' : null;
+  return id ? { ...it, x: it.x + to[id] - from[id] } : it;
 }
 const MOVES = [
   {
@@ -86,6 +88,7 @@ const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
 const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
+const KIDSBATH_HINT = 'Tap to add · drag onto the tub, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
   runner: { world: STEPS, preview: PREVIEW_STEPS, previewArt: PREVIEW_STAIRS_ART },
@@ -153,6 +156,10 @@ const HINTS = {
   corkboard: 'Tap to pin it up on the corkboard',
   chaircovers: 'Tap a cover to dress up the desk chair',
   'study.figures': STUDY_HINT,
+  bubblebath: 'Tap a bubble bath to fill the tub',
+  bathtoys: KIDSBATH_HINT,
+  bathtowels: 'Tap a towel to hang it on the peg',
+  'kidsbath.figures': KIDSBATH_HINT,
   'closet.mgarlands': 'Tap to add · drag to drape it higher or lower',
   roofline: 'Tap to string lights along the roof',
   doordecor: 'Tap to dress the front door',
@@ -199,7 +206,7 @@ const catBar = $('#cat-bar');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', porch: 'doordecor', attic: 'figures' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', kidsbath: 'bubblebath', porch: 'doordecor', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -228,7 +235,8 @@ function load(saved) {
       .filter((it) => ITEMS[it.type])
       .map((it) => (layout < 4 && it.x >= OLD_BEDROOM_X ? { ...it, x: it.x + SCENE.bedroom.x - OLD_BEDROOM_X } : it))
       .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + LAYOUT5_X.porch - OLD_PORCH_X } : it))
-      .map((it) => (layout < 6 ? fromLayout5(it) : it))
+      .map((it) => (layout < 6 ? outerMoved(it, LAYOUT5_X, LAYOUT6_X) : it))
+      .map((it) => (layout < 7 ? outerMoved(it, LAYOUT6_X, LAYOUT7_X) : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;

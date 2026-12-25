@@ -715,7 +715,7 @@ export const ROOM_PARTS = [
   {
     id: 'floor', name: 'Floor', perScene: true, scenes: INDOOR, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
-    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, kidsroom: { style: 'carpet', color: '#e3d6bd' }, craftroom: { style: 'planks', color: '#d1ab72' }, study: { style: 'parquet', color: '#7a5136' }, attic: { style: 'rustic', color: '#8a6a4a' } },
+    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, kidsroom: { style: 'carpet', color: '#e3d6bd' }, craftroom: { style: 'planks', color: '#d1ab72' }, study: { style: 'parquet', color: '#7a5136' }, kidsbath: { style: 'checker', color: '#22314f', accent: '#e3d6bd' }, attic: { style: 'rustic', color: '#8a6a4a' } },
   },
   {
     id: 'furniture', name: 'Furniture', perScene: true, scenes: FURNISHED, palette: FURNITURE_COLORS, options: FURNITURE_FINISHES,
@@ -726,7 +726,7 @@ export const ROOM_PARTS = [
   },
   {
     id: 'rug', name: 'Rug', perScene: true, scenes: INDOOR, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
-    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' }, closet: { style: 'round' }, kidsroom: { style: 'round', color: '#2f6fdc', accent: '#f4f6fa' }, study: { style: 'persian' } },
+    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' }, closet: { style: 'round' }, kidsroom: { style: 'round', color: '#2f6fdc', accent: '#f4f6fa' }, study: { style: 'persian' }, kidsbath: { style: 'oval', color: '#8fd6f5', accent: '#f4f6fa' } },
   },
   { id: 'curtains', name: 'Curtains', perScene: true, scenes: WINDOWED, palette: COLORS, accentName: 'Trim', view: '0 0 160 128', options: CURTAINS, initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' } },
   { id: 'windowDecor', name: 'Window', perScene: true, scenes: WINDOWED, palette: COLORS, multi: true, view: '0 0 160 128', options: DECOR, initial: { style: 'none', color: MULTI, accent: '#e8b931' } },

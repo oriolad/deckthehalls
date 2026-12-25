@@ -237,6 +237,14 @@ body.painting #panel { background: #f3eeff; }
 .fireglow { animation: fireglow 1.3s ease-in-out infinite alternate; }
 @keyframes fireglow { from { opacity: 1; } to { opacity: .65; } }
 
+/* Bubbles drift up out of the kids' bath and pop. */
+.bubble { opacity: .8; animation: bubble-rise linear infinite; }
+@keyframes bubble-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: .9; }
+  85% { opacity: .75; }
+  100% { transform: translate(var(--drift, 0px), -130px); opacity: 0; }
+}
 .flake { animation: fall linear infinite; }
 @keyframes fall {
   from { transform: translate(0, -10px); }
