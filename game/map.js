@@ -2,7 +2,7 @@
 // Walls and furniture fronts reuse the live scene artwork (through <use>), so the map always shows the
 // current colors and decorations. Rooms are laid out in scene units: x along the back wall, y from the
 // back wall towards the viewer, z up.
-import { shade } from './items.js';
+import { shade, tone } from './items.js';
 import { ROOM_PART, optionOf, surface } from './room.js';
 import { PORCH, SCENES, VIEW_W } from './scene.js';
 
@@ -92,12 +92,12 @@ function cutout(scene, name, [x0, y0, x1, y1], world, local = []) {
 
 // ---------- furniture ----------
 
-function diningTable(cloth) {
-  const wood = '#7a4a2c';
-  const leg = (x, y) => block(x, y, 0, 12, 12, 76, '#5a3620');
-  const chair = (x) => `${block(x - 24, 92, 0, 48, 8, 118, '#5a3620')}${block(x - 24, 100, 0, 48, 28, 48, '#6b4226')}`;
+function diningTable(cloth, wood) {
+  const mid = tone(wood, 0.84);
+  const leg = (x, y) => block(x, y, 0, 12, 12, 76, mid);
+  const chair = (x) => `${block(x - 24, 92, 0, 48, 8, 118, mid)}${block(x - 24, 100, 0, 48, 28, 48, wood)}`;
   const legs = `${leg(76, 136)}${leg(312, 136)}${leg(76, 226)}${leg(312, 226)}`;
-  const board = block(68, 130, 76, 264, 112, 10, wood);
+  const board = block(68, 130, 76, 264, 112, 10, tone(wood, 1.14));
   if (!cloth) return `${chair(130)}${chair(270)}${legs}${board}`;
   const { color: c, accent: a } = cloth;
   const hem = [[64, 246, 40], [336, 246, 40], [336, 126, 40]].map((p) => project(...p).join(' ')).join('L');
@@ -110,17 +110,20 @@ const FURNITURE = {
   tree: () => standing(200, 140, 0, `<g transform="translate(-200 -492)">${['art-tree', 'l-garlands', 'l-ornaments', 'l-toppers'].map(use).join('')}</g>`),
   mantel: (s, room) => {
     const c = room.wall.color;
-    return `${block(78, 0, 0, 244, 50, WALL, c)}${block(64, 0, 0, 272, 50, 166, '#e6d8c0')}${block(44, 0, 164, 312, 50, 18, '#7a4a2c')}
+    return `${block(78, 0, 0, 244, 50, WALL, c)}${block(64, 0, 0, 272, 50, 166, room.furniture.mantel.color)}${block(44, 0, 164, 312, 50, 18, '#7a4a2c')}
 ${upright(50, cutout(s, 'chimney', [78, 60, 322, 470], ['room-wall']))}
 ${upright(50, cutout(s, 'hearth', [0, 60, 400, 480], ['art-mantel', 'l-wreaths', 'l-figures', 'l-stockings', 'l-mgarlands', 'l-accents']))}`;
   },
   stairs: (s) => upright(50, cutout(s, 'flight', [0, 40, 400, 470], ['art-stairs', 'l-runners', 'l-mgarlands', 'l-newel', 'l-accents'])),
-  kitchen: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 300], ['art-kitchen', 'l-mgarlands', 'l-accents']))}
-${block(0, 0, 0, 400, 60, 166, '#9bb39a', { top: '#c99566' })}${upright(60, cutout(s, 'counter', [0, 294, 400, 460], ['art-kitchen', 'l-accents']), 460)}`,
-  dining: (s, room, items) => `${upright(0, cutout(s, 'mirror', [0, 60, 280, 336], ['l-accents'], ['art-dining-wall']))}
-${block(18, 0, 0, 100, 40, 134, '#6b4226')}${block(290, 0, 0, 96, 40, 330, '#6b4226')}
+  kitchen: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 300], ['art-kitchen', 'l-mgarlands', 'l-accents']))}
+${block(0, 0, 0, 400, 60, 166, room.furniture.kitchen.color, { top: '#c99566' })}${upright(60, cutout(s, 'counter', [0, 294, 400, 460], ['art-kitchen', 'l-accents']), 460)}`,
+  dining: (s, room, items) => {
+    const wood = room.furniture.dining.color;
+    return `${upright(0, cutout(s, 'mirror', [0, 60, 280, 336], ['l-accents'], ['art-dining-wall']))}
+${block(18, 0, 0, 100, 40, 134, wood)}${block(290, 0, 0, 96, 40, 330, wood)}
 ${upright(40, cutout(s, 'sideboard', [12, 336, 124, 462], [], ['art-dining-wall']))}${upright(40, cutout(s, 'hutch', [284, 138, 392, 462], [], ['art-dining-wall']))}
-${diningTable(items.find((it) => it.cat === 'tablecloths'))}`,
+${diningTable(items.find((it) => it.cat === 'tablecloths'), wood)}`;
+  },
   photo: (s) => upright(60, cutout(s, 'set', [0, 50, 400, 570], ['art-photo', 'l-backdrops', 'l-studiolights', 'l-accents']), 482),
   // The stairwell is an opening in the floor; the door, hall table and balustrade stand along the back wall.
   landing: (s) => `${flat(`<rect width="150" height="${SEEN}" fill="#2a1d15"/>`)}${upright(30, cutout(s, 'hall', [0, 60, 400, 472], ['room-art', 'art-landing', 'l-accents']))}`,
@@ -143,9 +146,9 @@ ${upright(110, cutout(s, 'chair', [136, 396, 264, 548], ['l-chaircovers'], ['art
   closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
 ${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
-  powder: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 462], ['l-mgarlands', 'l-accents'], ['art-powder-wall']))}${upright(0, cutout(s, 'trims', [118, 60, 400, 440], ['l-fixtures']))}
+  powder: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 462], ['l-mgarlands', 'l-accents'], ['art-powder-wall']))}${upright(0, cutout(s, 'trims', [118, 60, 400, 440], ['l-fixtures']))}
 ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-powder-front']), 492)}
-${block(126, 0, 20, 168, 50, 106, '#4a6a7c')}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
+${block(126, 0, 20, 168, 50, 106, room.furniture.powder.color)}${block(118, 0, 126, 184, 50, 14, '#f4f1ec')}${upright(50, cutout(s, 'vanity', [116, 270, 304, 486], [], ['art-powder-front']), 480)}`,
 };
 
 /** Where something standing in a scene sits in its room: [depth, height]. */

@@ -1,7 +1,7 @@
-// Room styling: wallpaper, floor, rugs, curtains, window decorations, wall art and chandeliers, and how each is drawn;
-// out front, the house's siding and its front door.
+// Room styling: wallpaper, floor, furniture, rugs, curtains, window decorations, wall art and chandeliers, and how each
+// is drawn; out front, the house's siding and its front door.
 import { COLORS, GOLD, MULTI, bowShape, bulbs, candleFlame, shade, snowflakeShape, starPoints, wreathBase } from './items.js';
-import { ART_SPOTS, CHANDELIERS, CHANDELIER_ARMS, PORCH, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
+import { ART_SPOTS, CHANDELIERS, CHANDELIER_ARMS, FURNITURE_ART, PORCH, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
 
 const INDOOR = SCENES.filter((s) => !s.outdoor).map((s) => s.id);
 const OUTDOOR = SCENES.filter((s) => s.outdoor).map((s) => s.id);
@@ -49,6 +49,25 @@ export const FLOOR_COLORS = [
   { name: 'Moss', hex: '#4f6b3a' },
   { name: 'Navy', hex: '#22314f' },
   { name: 'Cream', hex: '#e3d6bd' },
+];
+
+// Woods first, then paints; each room's starting color is among them.
+export const FURNITURE_COLORS = [
+  { name: 'Walnut', hex: '#6b4226' },
+  { name: 'Chestnut', hex: '#7a4a2c' },
+  { name: 'Oak', hex: '#a0703f' },
+  { name: 'Maple', hex: '#d1ab72' },
+  { name: 'Ebony', hex: '#2b2522' },
+  { name: 'Snow', hex: '#f4f1ec' },
+  { name: 'Cream', hex: '#e6d8c0' },
+  { name: 'Sage', hex: '#9bb39a' },
+  { name: 'Mint', hex: '#8fd1b8' },
+  { name: 'Harbor', hex: '#4a6a7c' },
+  { name: 'Navy', hex: '#22314f' },
+  { name: 'Lilac', hex: '#a98bc6' },
+  { name: 'Pink', hex: '#e79bb0' },
+  { name: 'Red', hex: '#b3202e' },
+  { name: 'Sunny', hex: '#e8c65a' },
 ];
 
 export const DOOR_COLORS = [
@@ -681,6 +700,9 @@ const ARTWORK = [
 // ---------- catalog ----------
 
 const WINDOWED = WINDOWS.map((w) => w.scene);
+const FURNISHED = Object.keys(FURNITURE_ART);
+// Furniture has a single finish; only its color changes.
+const FURNITURE_FINISHES = [{ id: 'paint', name: 'Paint', accent: false }];
 const PREVIEW_WINDOW = { x0: 62, x1: 98, top: 28, bottom: 92, floor: 126, arch: false };
 
 /**
@@ -693,6 +715,11 @@ export const ROOM_PARTS = [
     id: 'floor', name: 'Floor', perScene: true, scenes: INDOOR, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
     initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, kidsroom: { style: 'carpet', color: '#e3d6bd' }, craftroom: { style: 'planks', color: '#d1ab72' }, study: { style: 'parquet', color: '#7a5136' }, attic: { style: 'rustic', color: '#8a6a4a' } },
+  },
+  {
+    id: 'furniture', name: 'Furniture', perScene: true, scenes: FURNISHED, palette: FURNITURE_COLORS, options: FURNITURE_FINISHES,
+    initial: { style: 'paint', color: '#6b4226' },
+    initialFor: { mantel: { color: '#e6d8c0' }, kitchen: { color: '#9bb39a' }, powder: { color: '#4a6a7c' }, bedroom: { color: '#7a4a2c' } },
   },
   {
     id: 'rug', name: 'Rug', perScene: true, scenes: INDOOR, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
@@ -762,6 +789,40 @@ export function rugsMarkup(rugs) {
     })
     .join('');
 }
+
+// ---------- tab pictures (in the current colors, viewBox 0 0 32 32) ----------
+
+const outline = 'stroke="#000" stroke-opacity=".22" stroke-width=".8"';
+const PART_ICONS = {
+  wall: (c, a) => `<rect x="3" y="3" width="26" height="26" rx="5" fill="${c}"/><path d="M10 3.4V28.6M16 3.4V28.6M22 3.4V28.6" stroke="${a}" stroke-width="2.2" opacity=".6"/>
+<rect x="3" y="3" width="26" height="26" rx="5" fill="none" ${outline}/>`,
+  floor: (c) => `<path d="M2 27L8 9H24L30 27Z" fill="${c}" ${outline}/><path d="M6 15H26M4 21H28" stroke="${shade(c, -0.35)}" stroke-width="1.2"/>
+<path d="M13 9L12 15M20 15L21 21M11 21L10 27" stroke="${shade(c, -0.35)}" stroke-width="1.2"/>`,
+  furniture: (c) => `<path d="M7 17V8.5Q7 4.5 11 4.5H21Q25 4.5 25 8.5V17Z" fill="${c}" ${outline}/>
+<rect x="8" y="16" width="16" height="7.5" rx="2" fill="${shade(c, 0.12)}" ${outline}/>
+<rect x="3" y="12.5" width="6" height="12.5" rx="3" fill="${shade(c, -0.12)}" ${outline}/><rect x="23" y="12.5" width="6" height="12.5" rx="3" fill="${shade(c, -0.12)}" ${outline}/>
+<path d="M6 25.5V28.5M26 25.5V28.5" stroke="${shade(c, -0.45)}" stroke-width="2.6" stroke-linecap="round"/>`,
+  rug: (c, a) => `<ellipse cx="16" cy="17" rx="14.5" ry="9.5" fill="${a}" ${outline}/><ellipse cx="16" cy="17" rx="11.5" ry="7" fill="${c}"/>`,
+  curtains: (c, a) => `<rect x="9" y="6" width="14" height="21" fill="#2a4478"/><rect x="4" y="3.5" width="24" height="2.6" rx="1.3" fill="${GOLD}"/>
+<path d="M5 6H13.5Q11 16 13.5 28H5Z" fill="${c}" ${outline}/><path d="M27 6H18.5Q21 16 18.5 28H27Z" fill="${c}" ${outline}/>
+<path d="M5 17H12M27 17H20" stroke="${a}" stroke-width="2.2"/>`,
+  windowDecor: (c, a) => `<rect x="5" y="4" width="22" height="24" rx="1" fill="#2a4478" stroke="#efe3cc" stroke-width="2.4"/><path d="M16 4V28M5 16H27" stroke="#efe3cc" stroke-width="1.4"/>
+<circle cx="16" cy="16" r="6.2" fill="none" stroke="${solid(c, '#2e9e55')}" stroke-width="3.4"/><circle cx="16" cy="22.4" r="2" fill="${a}"/>`,
+  art: (c, a) => `<rect x="4" y="6" width="24" height="20" rx="1.5" fill="${c}" ${outline}/><rect x="7.5" y="9.5" width="17" height="13" fill="${a}"/>
+<path d="M7.5 22.5L13 15L17 20L19.5 17L24.5 22.5Z" fill="#6f8f73"/><circle cx="20" cy="13" r="1.8" fill="#e8b931"/>`,
+  door: (c, a) => `<rect x="8" y="3" width="16" height="26" rx="1.5" fill="${c}" ${outline}/><rect x="10.5" y="6" width="11" height="9" rx="1" fill="none" stroke="${shade(c, -0.3)}" stroke-width="1.2"/>
+<rect x="10.5" y="17" width="11" height="9" rx="1" fill="none" stroke="${shade(c, -0.3)}" stroke-width="1.2"/><circle cx="21.2" cy="16" r="1.7" fill="${a}"/>`,
+  siding: (c, a) => `<rect x="3" y="3" width="26" height="26" rx="4" fill="${c}" ${outline}/><path d="M3 9.5H29M3 16H29M3 22.5H29" stroke="${shade(c, -0.25)}" stroke-width="1.4"/>
+<path d="M5 3.4V28.6M27 3.4V28.6" stroke="${a}" stroke-width="3.4"/>`,
+  chandelier: (c, a) => `<path d="M16 1V11" stroke="${shade(c, -0.3)}" stroke-width="1.6"/><path d="M4.5 16Q4.5 23 16 23Q27.5 23 27.5 16M16 10V23" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+${[4.5, 16, 27.5].map((x) => `<rect x="${x - 1.6}" y="${x === 16 ? 6 : 11}" width="3.2" height="5" fill="${a}"/><circle cx="${x}" cy="${x === 16 ? 4 : 9}" r="1.8" fill="#ffcf7a"/>`).join('')}`,
+};
+
+/** The picture on a room styling tab, in the colors it currently has. */
+export const partIcon = (part, v) => PART_ICONS[part.id](v.color, v.accent);
+
+/** One scene's furniture artwork in its chosen color. */
+export const furnitureMarkup = (scene, v) => FURNITURE_ART[scene](v.color);
 
 export function chandeliersMarkup(chandeliers) {
   return Object.entries(chandeliers)

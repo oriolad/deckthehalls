@@ -2,7 +2,7 @@ import { CAT_NAME, createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
 import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
-import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, normalizeRoom, optionOf, optionPreview, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { ROOM_PART, ROOM_PARTS, artMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
@@ -191,7 +191,8 @@ const upBtn = $('#nav-up');
 const downBtn = $('#nav-down');
 const roomEls = { wall: $('#room-wall'), floor: $('#room-floor'), windows: $('#room-windows'), rugs: $('#room-rugs'), art: $('#room-art'), chandeliers: $('#room-chandeliers'), porch: $('#room-porch') };
 const roomUI = $('#roomui');
-const roomBtn = $('#room-btn');
+const modePlay = $('#mode-play');
+const modePaint = $('#mode-paint');
 const heartsEl = $('#hearts');
 const catBar = $('#cat-bar');
 
@@ -559,8 +560,16 @@ function select(uid) {
 
 // ---------- room styling ----------
 
+// Furniture color last drawn per scene: redrawing unchanged furniture would restart its flames and glows.
+const furnitureDrawn = {};
+
 function renderRoom() {
   roomEls.wall.innerHTML = wallMarkup(state.room.wall);
+  for (const [scene, v] of Object.entries(state.room.furniture)) {
+    if (furnitureDrawn[scene] === v.color) continue;
+    $(`#art-${scene}`).innerHTML = furnitureMarkup(scene, v);
+    furnitureDrawn[scene] = v.color;
+  }
   roomEls.floor.innerHTML = floorMarkup(state.room.floor);
   roomEls.rugs.innerHTML = rugsMarkup(state.room.rug);
   roomEls.art.innerHTML = artMarkup(state.room.art);
@@ -581,11 +590,18 @@ function renderRoomPanel() {
   const hasAccent = opt.accent !== false;
   if (!hasAccent) ui.roomMode = 'color';
   $('#room-tabs').innerHTML = parts
-    .map((p) => `<button class="rtab${p.id === part.id ? ' on' : ''}" data-rtab="${p.id}" aria-pressed="${p.id === part.id}">${p.name}</button>`)
+    .map(
+      (p) => `<button class="rtab${p.id === part.id ? ' on' : ''}" data-rtab="${p.id}" aria-pressed="${p.id === part.id}">
+<svg class="rtab-ico" viewBox="0 0 32 32" aria-hidden="true">${partIcon(p, roomValue(p))}</svg><span>${p.name}</span></button>`,
+    )
     .join('');
-  $('#room-tray').innerHTML = part.options
-    .map((o) => `<button class="rtile${o.id === v.style ? ' on' : ''}" data-style="${o.id}" aria-pressed="${o.id === v.style}"><svg viewBox="${part.view}">${optionPreview(part, o, v)}</svg><span>${o.name}</span></button>`)
-    .join('');
+  const tray = $('#room-tray');
+  tray.hidden = part.options.length < 2; // nothing to pick between
+  tray.innerHTML = tray.hidden
+    ? ''
+    : part.options
+        .map((o) => `<button class="rtile${o.id === v.style ? ' on' : ''}" data-style="${o.id}" aria-pressed="${o.id === v.style}"><svg viewBox="${part.view}">${optionPreview(part, o, v)}</svg><span>${o.name}</span></button>`)
+        .join('');
   const mode = $('#room-mode');
   mode.hidden = !hasAccent;
   $('#room-accent-btn').textContent = opt.accentName ?? part.accentName;
@@ -603,8 +619,8 @@ function setRoomOpen(open) {
   renderSelection();
 }
 
-roomBtn.addEventListener('tap', () => setRoomOpen(!ui.roomOpen));
-$('#room-done').addEventListener('tap', () => setRoomOpen(false));
+modePlay.addEventListener('tap', () => setRoomOpen(false));
+modePaint.addEventListener('tap', () => setRoomOpen(true));
 roomUI.addEventListener('tap', (e) => {
   const tab = e.target.closest('[data-rtab]');
   const style = e.target.closest('[data-style]');
@@ -648,7 +664,9 @@ function renderPanel() {
   progress.setAttribute('aria-label', `${state.unlocked.length} of ${TOTAL} decorations found`);
   const it = ui.selected && byUid(ui.selected);
   roomUI.hidden = !ui.roomOpen;
-  roomBtn.setAttribute('aria-pressed', String(ui.roomOpen));
+  document.body.classList.toggle('painting', ui.roomOpen);
+  modePlay.setAttribute('aria-pressed', String(!ui.roomOpen));
+  modePaint.setAttribute('aria-pressed', String(ui.roomOpen));
   browseEl.hidden = !!it || ui.roomOpen;
   editEl.hidden = !it || ui.roomOpen;
   if (ui.roomOpen) return renderRoomPanel();

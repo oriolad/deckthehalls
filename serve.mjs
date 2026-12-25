@@ -19,19 +19,28 @@ const TYPES = {
 };
 
 // Live reload: pages subscribe to /__livereload (SSE); any file change under root reloads them.
+// Dot-dirs (.git, .wrangler) are skipped: git creates and deletes worktree dirs there, which crashes
+// Node's recursive watcher (ENOENT on scandir) and would reload the page on every commit anyway.
 const RELOAD_PATH = '/__livereload';
 const RELOAD_SNIPPET = Buffer.from(
   `<script>new EventSource('${RELOAD_PATH}').addEventListener('reload', () => location.reload());</script>\n`,
 );
 const clients = new Set();
 let reloadTimer;
-fs.watch(root, { recursive: true }, () => {
+function scheduleReload(_event, filename) {
+  if (filename?.startsWith('.')) return;
   // Editors emit several events per save; collapse them into one reload.
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
     for (const client of clients) client.write('event: reload\ndata: \n\n');
   }, 100);
-});
+}
+fs.watch(root, scheduleReload);
+for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+  if (entry.isDirectory() && !entry.name.startsWith('.')) {
+    fs.watch(path.join(root, entry.name), { recursive: true }, scheduleReload);
+  }
+}
 
 function serve(target, res) {
   fs.readFile(target, (err, data) => {

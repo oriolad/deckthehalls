@@ -1,5 +1,5 @@
 // Room artwork (one wide room the camera pans across) and the geometry rules for where decorations may go.
-import { ITEM_DEFS, shade, starPoints } from './items.js';
+import { ITEM_DEFS, shade, starPoints, tone } from './items.js';
 
 export const VIEW_W = 400;
 export const VIEW_H = 620;
@@ -737,9 +737,9 @@ const diningArch = 'M150 252 V116 A50 50 0 0 1 250 116 V252Z';
 const nookArch = 'M162 228 V124 A38 38 0 0 1 238 124 V228Z';
 const craftArch = 'M160 222 V140 A40 40 0 0 1 240 140 V222Z';
 
-function dining() {
-  const wood = '#6b4226';
-  const dark = '#4e2d17';
+function dining(wood) {
+  const dark = tone(wood, 0.7);
+  const chairWood = tone(wood, 0.84);
   const brass = '#c9a227';
   const knob = (x, y) => `<circle cx="${x}" cy="${y}" r="2.4" fill="${brass}"/>`;
   const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${wood}" stroke="${dark}" stroke-width="1.6"/><rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="2" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".7"/>`;
@@ -748,9 +748,9 @@ function dining() {
   const legFoot = T.frontY + 78;
   const backFoot = T.frontY + 50;
   const cy = T.backY - 82;
-  const chair = (cx) => `<rect x="${cx - 20}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="#5a3620"/><rect x="${cx + 15}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="#5a3620"/>
-<path d="M${cx - 22} ${cy + 4} Q${cx} ${cy - 10} ${cx + 22} ${cy + 4} V${cy + 12} Q${cx} ${cy} ${cx - 22} ${cy + 12}Z" fill="#5a3620"/>
-<path d="M${cx - 5} ${cy + 12} Q${cx - 10} ${cy + 34} ${cx - 4} ${cy + 52} Q${cx - 2} ${cy + 68} ${cx - 6} ${cy + 86} H${cx + 6} Q${cx + 2} ${cy + 68} ${cx + 4} ${cy + 52} Q${cx + 10} ${cy + 34} ${cx + 5} ${cy + 12}Z" fill="#6b4226" stroke="#4e2d17" stroke-width=".8"/>`;
+  const chair = (cx) => `<rect x="${cx - 20}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="${chairWood}"/><rect x="${cx + 15}" y="${cy}" width="5" height="${backFoot - 6 - cy}" rx="2" fill="${chairWood}"/>
+<path d="M${cx - 22} ${cy + 4} Q${cx} ${cy - 10} ${cx + 22} ${cy + 4} V${cy + 12} Q${cx} ${cy} ${cx - 22} ${cy + 12}Z" fill="${chairWood}"/>
+<path d="M${cx - 5} ${cy + 12} Q${cx - 10} ${cy + 34} ${cx - 4} ${cy + 52} Q${cx - 2} ${cy + 68} ${cx - 6} ${cy + 86} H${cx + 6} Q${cx + 2} ${cy + 68} ${cx + 4} ${cy + 52} Q${cx + 10} ${cy + 34} ${cx + 5} ${cy + 12}Z" fill="${wood}" stroke="${dark}" stroke-width=".8"/>`;
   const leg = (x, top, foot, w, fill) => `<path d="M${x} ${top} H${x + w} L${x + w - 2} ${foot - 4} H${x + 2}Z" fill="${fill}"/><rect x="${x + 1}" y="${foot - 4}" width="${w - 2}" height="4" rx="1" fill="${dark}"/>`;
   return `<g transform="translate(${D} 0)"><g id="art-dining-wall">
 <ellipse cx="68" cy="236" rx="40" ry="54" fill="#c9a227"/><ellipse cx="68" cy="236" rx="34" ry="48" fill="url(#mirror-g)"/>
@@ -760,16 +760,16 @@ ${panel(18, 344, 50, 22)}${panel(68, 344, 50, 22)}${knob(43, 355)}${knob(93, 355
 ${panel(18, 366, 50, 82)}${panel(68, 366, 50, 82)}${knob(62, 380)}${knob(74, 380)}
 <rect x="20" y="448" width="6" height="12" fill="${dark}"/><rect x="110" y="448" width="6" height="12" fill="${dark}"/>
 <rect x="286" y="140" width="104" height="10" rx="2" fill="${dark}"/>
-<rect x="290" y="150" width="96" height="164" fill="${wood}"/><rect x="298" y="158" width="80" height="150" fill="#2a1a10"/>
-<rect x="298" y="230" width="80" height="5" fill="#8a5a36"/><rect x="298" y="230" width="80" height="1.4" fill="#b07a4c"/>
+<rect x="290" y="150" width="96" height="164" fill="${wood}"/><rect x="298" y="158" width="80" height="150" fill="${tone(wood, 0.4)}"/>
+<rect x="298" y="230" width="80" height="5" fill="${tone(wood, 1.3)}"/><rect x="298" y="230" width="80" height="1.4" fill="${tone(wood, 1.65)}"/>
 <rect x="286" y="308" width="104" height="8" rx="2" fill="${dark}"/>
 ${panel(290, 316, 48, 132)}${panel(338, 316, 48, 132)}${knob(332, 340)}${knob(344, 340)}
 <rect x="292" y="448" width="6" height="12" fill="${dark}"/><rect x="378" y="448" width="6" height="12" fill="${dark}"/></g>
 ${chair(130)}${chair(270)}
-${leg(T.backL + 6, T.backY, backFoot, 10, '#3e2414')}${leg(T.backR - 16, T.backY, backFoot, 10, '#3e2414')}
-<path d="M${T.backL} ${T.backY} H${T.backR} L${T.frontR} ${T.frontY} H${T.frontL}Z" fill="#7a4a2c"/>
-<path d="M${T.backL} ${T.backY} H${T.backR}" stroke="#a26a42" stroke-width="2"/>
-<rect x="${T.frontL}" y="${T.frontY}" width="${T.frontR - T.frontL}" height="14" fill="#5a3620"/>
+${leg(T.backL + 6, T.backY, backFoot, 10, tone(wood, 0.58))}${leg(T.backR - 16, T.backY, backFoot, 10, tone(wood, 0.58))}
+<path d="M${T.backL} ${T.backY} H${T.backR} L${T.frontR} ${T.frontY} H${T.frontL}Z" fill="${tone(wood, 1.14)}"/>
+<path d="M${T.backL} ${T.backY} H${T.backR}" stroke="${tone(wood, 1.55)}" stroke-width="2"/>
+<rect x="${T.frontL}" y="${T.frontY}" width="${T.frontR - T.frontL}" height="14" fill="${chairWood}"/>
 ${leg(T.frontL + 8, T.frontY + 14, legFoot, 12, dark)}${leg(T.frontR - 20, T.frontY + 14, legFoot, 12, dark)}
 </g>`;
 }
@@ -795,9 +795,8 @@ ${tripod(372, 474, 566, 18)}<rect x="368" y="466" width="8" height="10" fill="${
 </g>`;
 }
 
-function powderRoom() {
-  const cab = '#4a6a7c';
-  const cabLine = '#38525f';
+function powderRoom(cab) {
+  const cabLine = tone(cab, 0.76);
   const brass = '#d8b74a';
   const china = '#fbfcfd';
   const chinaEdge = '#c3ccd1';
@@ -833,11 +832,10 @@ ${[358, 390.5, 423].map((y) => `${panel(180, y, 60, 31)}${knob(210, y + 15.5)}`)
 </g>`;
 }
 
-function bedroom() {
+function bedroom(wood) {
   const sheet = '#fbfaf6';
-  const wood = '#7a4a2c';
-  const dark = '#4e2d17';
-  const light = '#a26a42';
+  const dark = tone(wood, 0.62);
+  const light = tone(wood, 1.4);
   const lamp = (x) => `<circle cx="${x}" cy="312" r="34" fill="#ffd98a" class="halo"/>
 <rect x="${x - 2}" y="326" width="4" height="24" fill="#c9a227"/><ellipse cx="${x}" cy="352" rx="9" ry="3.4" fill="#c9a227"/><ellipse cx="${x}" cy="350.5" rx="6" ry="1.6" fill="#e8c95a"/>
 <path d="M${x - 10} 300H${x + 10}L${x + 16} 326H${x - 16}Z" fill="#f4e9cf" stroke="#d8c8a4" stroke-width="1"/><path d="M${x - 16} 326H${x + 16}" stroke="#e8b931" stroke-width="2"/>`;
@@ -1146,9 +1144,8 @@ function closet() {
 </g><g id="art-closet-form" transform="translate(${DRESS_FORM.x - CL} ${DRESS_FORM.y})">${DRESS_FORM_ART}</g></g>`;
 }
 
-function kitchen() {
-  const cab = '#9bb39a';
-  const cabLine = '#86a085';
+function kitchen(cab) {
+  const cabLine = tone(cab, 0.87);
   const knob = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#d8b74a"/><circle cx="${x - 0.8}" cy="${y - 0.8}" r=".9" fill="#f6e3a1"/>`;
   const pull = (x, y, w = 14) => `<rect x="${x - w / 2}" y="${y - 1.5}" width="${w}" height="3" rx="1.5" fill="#d8b74a"/>`;
   const door = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${cab}" stroke="${cabLine}" stroke-width="2"/><rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${h - 12}" rx="2" fill="none" stroke="${cabLine}" stroke-width="1.6"/>`;
@@ -1191,7 +1188,8 @@ function tree() {
 ${TIERS.map(tierPath).join('')}`;
 }
 
-function fireplace() {
+function fireplace(stone) {
+  const trim = tone(stone, 0.87);
   const bricks = [380, 394, 408, 422, 436, 450]
     .map((y, i) => `<path d="M136 ${y}H264" stroke="#000" stroke-opacity=".3"/>${[0, 1, 2, 3, 4]
       .map((k) => `<path d="M${150 + k * 26 + (i % 2) * 13} ${y}v14" stroke="#000" stroke-opacity=".25"/>`)
@@ -1201,10 +1199,10 @@ function fireplace() {
 <rect x="78" y="0" width="244" height="460" fill="#fff" opacity=".04"/>
 <rect x="78" y="0" width="7" height="460" fill="#000" opacity=".2"/><rect x="315" y="0" width="7" height="460" fill="#fff" opacity=".06"/>
 <ellipse class="fireglow" cx="200" cy="500" rx="190" ry="60" fill="url(#fire-glow)"/>
-<rect x="64" y="300" width="272" height="170" fill="#e6d8c0"/>
-<rect x="78" y="320" width="40" height="136" rx="3" fill="none" stroke="#cbbb9f" stroke-width="2"/>
-<rect x="282" y="320" width="40" height="136" rx="3" fill="none" stroke="#cbbb9f" stroke-width="2"/>
-<path d="M128 470 V374 Q128 344 158 344 H242 Q272 344 272 374 V470Z" fill="#cbbb9f"/>
+<rect x="64" y="300" width="272" height="170" fill="${stone}"/>
+<rect x="78" y="320" width="40" height="136" rx="3" fill="none" stroke="${trim}" stroke-width="2"/>
+<rect x="282" y="320" width="40" height="136" rx="3" fill="none" stroke="${trim}" stroke-width="2"/>
+<path d="M128 470 V374 Q128 344 158 344 H242 Q272 344 272 374 V470Z" fill="${trim}"/>
 <path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z" fill="url(#firebox-g)"/>
 <g clip-path="url(#firebox-clip)">${bricks}</g>
 <ellipse class="fireglow" cx="200" cy="440" rx="62" ry="42" fill="url(#fire-glow)"/>
@@ -1220,7 +1218,7 @@ function fireplace() {
 <rect x="44" y="288" width="312" height="18" rx="3" fill="#7a4a2c"/><rect x="44" y="288" width="312" height="4" rx="2" fill="#a26a42"/>
 <rect x="64" y="306" width="272" height="6" fill="#000" opacity=".22"/>
 <path d="M70 306h14v10q0 10 -10 14h-4Z" fill="#6b4226"/><path d="M330 306h-14v10q0 10 10 14h4Z" fill="#6b4226"/>
-<rect x="52" y="466" width="296" height="14" rx="2" fill="#cdbfa6"/><rect x="52" y="476" width="296" height="4" fill="#000" opacity=".15"/>
+<rect x="52" y="466" width="296" height="14" rx="2" fill="${tone(stone, 0.89)}"/><rect x="52" y="476" width="296" height="4" fill="#000" opacity=".15"/>
 </g>`;
 }
 
@@ -1405,10 +1403,14 @@ function exitsMarkup() {
 
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
+/** Furniture artwork per scene, drawn in the furniture color the room styling picks (into `art-<scene>`). */
+export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, bedroom };
+
 /**
- * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too. Everything is clipped
- * to the camera window (`#cam-rect`), so a stage wider or taller than the room leaves an empty margin instead
- * of showing the neighbouring rooms.
+ * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too; scenes with
+ * recolorable furniture start empty and are filled by the room styling. Everything is clipped to the camera
+ * window (`#cam-rect`), so a stage wider or taller than the room leaves an empty margin instead of showing
+ * the neighbouring rooms.
  */
 export function sceneMarkup() {
   return `<defs>
@@ -1431,7 +1433,7 @@ ${ITEM_DEFS}
 </defs>
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel">${fireplace()}</g><g id="art-stairs">${staircase()}</g><g id="art-kitchen">${kitchen()}</g>${dining()}<g id="art-photo">${photoCorner()}</g>${powderRoom()}<g id="art-landing">${landing()}</g><g id="art-bedroom">${bedroom()}</g>${closet()}${bookNook()}${kidsRoom()}${craftRoom()}${study()}${attic()}
+<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing">${landing()}</g><g id="art-bedroom"></g>${closet()}${bookNook()}${kidsRoom()}${craftRoom()}${study()}${attic()}
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;
