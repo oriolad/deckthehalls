@@ -38,11 +38,11 @@ export const CATEGORIES = [
   { id: 'stockings', scenes: ['mantel'], name: 'Stockings', short: 'Stockings', icon: 'stocking', view: '-22 -12 66 82', tape: '#d62839' },
   { id: 'runners', scenes: ['stairs'], kind: 'runner', slot: true, slotVerb: 'rolls down the stairs!', name: 'Stair Runners', short: 'Runners', icon: 'runner', view: '-32 -30 64 60', tape: '#8f1d2c' },
   { id: 'newel', scenes: ['stairs'], slot: true, slotVerb: 'tops the newel post!', name: 'Newel Toppers', short: 'Newel', icon: 'newelbow', view: '-32 -48 64 92', tape: '#c06a35' },
-  { id: 'figures', scenes: ['mantel', 'stairs', 'kitchen', 'dining', 'photo', 'powder', 'bedroom'], name: 'Figurines', short: 'Figures', icon: 'nutcracker', view: '-36 -82 72 88', tape: '#24407a' },
+  { id: 'figures', scenes: ['mantel', 'stairs', 'kitchen', 'dining', 'photo', 'powder', 'landing', 'bedroom', 'closet', 'booknook', 'attic'], name: 'Figurines', short: 'Figures', icon: 'nutcracker', view: '-36 -82 72 88', tape: '#24407a' },
   { id: 'wreaths', scenes: ['mantel'], name: 'Wreaths', short: 'Wreaths', icon: 'wreath', view: '-62 -68 124 130', tape: '#2e9e55' },
-  { id: 'mgarlands', scenes: ['mantel', 'stairs', 'kitchen', 'powder'], kind: 'garland', name: 'Swag Garlands', short: 'Garlands', icon: 'pine', view: '-32 -20 64 40', tape: '#e8b931' },
-  { id: 'accents', scenes: ['mantel', 'stairs', 'kitchen', 'dining', 'photo', 'powder', 'bedroom'], name: 'Accents', short: 'Accents', icon: 'poinsettia', view: '-30 -30 60 60', tape: '#8e4bc4' },
-  { id: 'presents', scenes: ['tree', 'mantel', 'stairs', 'photo'], name: 'Presents', short: 'Presents', icon: 'cube', view: '-50 -90 100 96', tape: '#8e4bc4' },
+  { id: 'mgarlands', scenes: ['mantel', 'stairs', 'kitchen', 'powder', 'closet'], kind: 'garland', name: 'Swag Garlands', short: 'Garlands', icon: 'pine', view: '-32 -20 64 40', tape: '#e8b931' },
+  { id: 'accents', scenes: ['mantel', 'stairs', 'kitchen', 'dining', 'photo', 'powder', 'landing', 'bedroom', 'closet', 'booknook', 'attic'], name: 'Accents', short: 'Accents', icon: 'poinsettia', view: '-30 -30 60 60', tape: '#8e4bc4' },
+  { id: 'presents', scenes: ['tree', 'mantel', 'stairs', 'photo', 'landing', 'attic'], name: 'Presents', short: 'Presents', icon: 'cube', view: '-50 -90 100 96', tape: '#8e4bc4' },
 ];
 
 /** Mix a #rrggbb colour toward white (amt > 0) or black (amt < 0). */

@@ -2,7 +2,6 @@
 // the peg the hanger hooks onto), pillows and bedtime things (origin: bottom centre, standing on a surface)
 // and headboard decor (origin: top of the headboard's arch).
 import { GOLD, MULTI, RAINBOW, berryCluster, bowShape, bulbs, shade, snowflakeShape, standHit, starPoints } from './items.js';
-import { SHEET } from './scene.js';
 
 export const BEDROOM_CATEGORIES = [
   { id: 'bedding', scenes: ['bedroom'], slot: true, slotVerb: 'makes the bed!', name: 'Bedding', short: 'Bedding', icon: 'plaidduvet', view: '-100 -14 200 108', tape: '#8f1d2c' },
@@ -16,6 +15,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 const edgeOf = (c) => shade(c, -0.35);
 const colAt = (c, i) => (c === MULTI ? RAINBOW[i % RAINBOW.length] : c);
 const SHADOW = (rx) => `<ellipse rx="${rx}" ry="2.4" fill="#000" opacity=".22"/>`;
+const SHEET = '#fbfaf6';
 
 /** A repeating pattern whose id carries its colors, so previews and the room never share an id with different content. */
 function pattern(style, cols, w, h, body, rotate = 0) {

@@ -11,23 +11,26 @@
 </head>
 <body>
 <header>
+  <button id="menu-btn" class="ghost icon" aria-label="Main menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   <h1><svg class="logo" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2 L21 22 H3Z" fill="#3aa25c"/><rect x="10" y="22" width="4" height="5" fill="#8a5a36"/><circle cx="12" cy="3" r="2.6" fill="#e8b931"/><circle cx="9" cy="14" r="1.6" fill="#d62839"/><circle cx="15" cy="18" r="1.6" fill="#8fd6f5"/></svg><span class="title">Deck the Halls</span></h1>
-  <span id="hearts" class="badge"></span>
-  <span id="progress" class="badge"></span>
-  <button id="room-btn" class="ghost icon" aria-label="Decorate the room" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="15" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M18 6h2v6h-8v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="10.5" y="15" width="3" height="6" rx="1" fill="currentColor"/></svg></button>
+  <span id="hearts"></span>
+  <span id="progress"></span>
+  <button id="map-btn" class="ghost icon" aria-label="House map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M5.5 15H12M12 10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="room-btn" class="ghost icon" aria-label="Decorate the room" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3ZM5 18v2M19 18v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button id="snap" class="ghost icon" aria-label="Take a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 10 3h4l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
   <button id="clear" class="ghost icon" aria-label="Clear this scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </header>
 
 <main id="stage">
   <svg id="scene" viewBox="0 0 400 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Decorated Christmas room"></svg>
-  <button id="map-btn" aria-label="House map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M5.5 15H12M12 10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Map</button>
   <div id="cat-bar" hidden>
     <button id="cat-treat" class="pill"><svg viewBox="-10 -10 20 12" aria-hidden="true"><path d="M-8 -3.5Q-2 -9 4 -3.5L8.5 -7V0L4 -3.5Q-2 2 -8 -3.5Z" fill="#e7a24e" stroke="#a8692e" stroke-width=".9" stroke-linejoin="round"/><circle cx="-4.5" cy="-4.2" r=".9" fill="#5a3518"/></svg>Treat</button>
     <button id="cat-food" class="pill"><svg viewBox="-22 -25 44 28" aria-hidden="true"><ellipse cy="-14" rx="20" ry="5" fill="#e8495a" stroke="#8f1d2c" stroke-width="1.6"/><circle cx="-6" cy="-17" r="3.4" fill="#a8692e"/><circle cx="0" cy="-19" r="3.4" fill="#c98a4a"/><circle cx="6" cy="-17" r="3.4" fill="#8a5424"/><path d="M-20 -14Q0 -4 20 -14L16 -1Q0 2 -16 -1Z" fill="#d62839" stroke="#8f1d2c" stroke-width="1.6" stroke-linejoin="round"/></svg>Food</button>
   </div>
   <button id="nav-prev" class="nav nav-prev" hidden><b aria-hidden="true">‹</b><span></span></button>
   <button id="nav-next" class="nav nav-next" hidden><span></span><b aria-hidden="true">›</b></button>
+  <button id="nav-up" class="nav nav-floor nav-up" hidden><b aria-hidden="true">▲</b><span></span></button>
+  <button id="nav-down" class="nav nav-floor nav-down" hidden><b aria-hidden="true">▼</b><span></span></button>
 </main>
 
 <section id="panel">
@@ -111,9 +114,34 @@
 <div id="map" class="modal" hidden>
   <div class="map-card">
     <button id="map-x" class="modal-x" aria-label="Close">✕</button>
-    <h2>Ground Floor</h2>
+    <h2>Our House</h2>
     <p>Tap a room to go there</p>
     <div id="map-view"></div>
+  </div>
+</div>
+
+<div id="start" class="modal">
+  <div class="start-card">
+    <button id="start-x" class="modal-x" aria-label="Back to my house" hidden>✕</button>
+    <svg class="start-logo" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2 L21 22 H3Z" fill="#3aa25c"/><rect x="10" y="22" width="4" height="5" fill="#8a5a36"/><circle cx="12" cy="3" r="2.6" fill="#e8b931"/><circle cx="9" cy="14" r="1.6" fill="#d62839"/><circle cx="15" cy="18" r="1.6" fill="#8fd6f5"/><circle cx="13.5" cy="9.5" r="1.3" fill="#fff8ec"/></svg>
+    <h2>Deck the Halls</h2>
+    <div id="start-home">
+      <button id="new-game" class="chip primary start-big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>New game</button>
+      <h3 id="saved-head">Saved games</h3>
+      <ul id="saved-list"></ul>
+    </div>
+    <div id="start-new" hidden>
+      <h3>Name your house</h3>
+      <div class="name-row">
+        <input id="game-name" type="text" maxlength="30" placeholder="Type a name…" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="House name">
+        <button id="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g class="pips" fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+      </div>
+      <p class="start-hint">Can’t type yet? Tap the dice!</p>
+      <div class="modal-actions">
+        <button id="new-back" class="chip">Back</button>
+        <button id="new-start" class="chip primary">Start decorating!</button>
+      </div>
+    </div>
   </div>
 </div>
 

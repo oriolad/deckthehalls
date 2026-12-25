@@ -1,8 +1,19 @@
-// Room styling: wallpaper, floor, rugs, curtains, window decorations and chandeliers, and how each is drawn.
+// Room styling: wallpaper, floor, rugs, curtains, window decorations, wall art and chandeliers, and how each is drawn;
+// out front, the house's siding and its front door.
 import { COLORS, GOLD, MULTI, bowShape, bulbs, candleFlame, shade, snowflakeShape, starPoints, wreathBase } from './items.js';
-import { CHANDELIERS, CHANDELIER_ARMS, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
+import { ART_SPOTS, CHANDELIERS, CHANDELIER_ARMS, PORCH, RUG_SPOTS, SCENES, VIEW_W, WINDOWS, resample } from './scene.js';
 
-const W = SCENES.length * VIEW_W;
+const INDOOR = SCENES.filter((s) => !s.outdoor).map((s) => s.id);
+const OUTDOOR = SCENES.filter((s) => s.outdoor).map((s) => s.id);
+// The walls and floors run along each unbroken stretch of indoor rooms [x0, x1]; outdoor scenes and the gaps kept
+// around them stay clear.
+const SPANS = SCENES.reduce((spans, s) => {
+  if (s.outdoor) return spans;
+  const last = spans.at(-1);
+  if (last?.[1] === s.x) last[1] += VIEW_W;
+  else spans.push([s.x, s.x + VIEW_W]);
+  return spans;
+}, []);
 const WALL_H = 470;
 const FLOOR_Y = 470;
 const FLOOR_H = 150;
@@ -38,6 +49,37 @@ export const FLOOR_COLORS = [
   { name: 'Moss', hex: '#4f6b3a' },
   { name: 'Navy', hex: '#22314f' },
   { name: 'Cream', hex: '#e3d6bd' },
+];
+
+export const DOOR_COLORS = [
+  { name: 'Holly', hex: '#1f5a3a' },
+  { name: 'Red', hex: '#b3202e' },
+  { name: 'Cranberry', hex: '#7a1c28' },
+  { name: 'Navy', hex: '#1f2f52' },
+  { name: 'Teal', hex: '#1a6f73' },
+  { name: 'Sage', hex: '#7d9a7e' },
+  { name: 'Plum', hex: '#4a2a4c' },
+  { name: 'Mustard', hex: '#d8a531' },
+  { name: 'Walnut', hex: '#6b4226' },
+  { name: 'Black', hex: '#24262b' },
+  { name: 'White', hex: '#f2efe8' },
+  { name: 'Brass', hex: '#d8b74a' },
+  { name: 'Silver', hex: '#b8c2cc' },
+];
+
+export const SIDING_COLORS = [
+  { name: 'Brick', hex: '#9c3b32' },
+  { name: 'Barn Red', hex: '#6e2620' },
+  { name: 'Cedar', hex: '#a0673f' },
+  { name: 'Butter', hex: '#e9d18e' },
+  { name: 'Cream', hex: '#e8dcc4' },
+  { name: 'Snow', hex: '#f2efe8' },
+  { name: 'Sage', hex: '#8fa58a' },
+  { name: 'Forest', hex: '#2f4f3a' },
+  { name: 'Slate Blue', hex: '#5b7189' },
+  { name: 'Navy', hex: '#26354f' },
+  { name: 'Taupe', hex: '#a39382' },
+  { name: 'Charcoal', hex: '#3d4248' },
 ];
 
 // ---------- surfaces (walls and floors) ----------
@@ -179,6 +221,125 @@ ${[-70, 70].map((x) => `<path d="M${x} -6 L${x + 10} 1 L${x} 8 L${x - 10} 1Z" fi
 <path d="${fluffyEllipse(78, 19, 9, 0.06)}" fill="${shade(c, -0.06)}"/>`,
   },
 ];
+
+// ---------- out front: siding (the accent color trims the windows, door and eave) ----------
+
+const SIDINGS = [
+  {
+    id: 'brick', name: 'Brick',
+    pattern: (c) => ({
+      w: 48, h: 20,
+      body: `<rect x="24" width="24" height="10" fill="${shade(c, -0.08)}"/><rect y="10" width="12" height="10" fill="${shade(c, 0.06)}"/>
+<path d="M0 .6H48M0 10.6H48M12 0V10M36 0V10M0 10V20M24 10V20" stroke="${shade(c, 0.4)}" stroke-width="1.6"/>`,
+    }),
+  },
+  { id: 'clapboard', name: 'Clapboard', pattern: (c) => ({ w: 40, h: 14, body: `<rect width="40" height="1.6" fill="${shade(c, 0.16)}"/><rect y="11.6" width="40" height="2.4" fill="${shade(c, -0.28)}"/>` }) },
+  {
+    id: 'shingle', name: 'Cedar Shakes',
+    pattern: (c) => ({
+      w: 24, h: 18,
+      body: `<rect y="7" width="24" height="2" fill="${shade(c, -0.3)}"/><rect y="16" width="24" height="2" fill="${shade(c, -0.3)}"/>
+<path d="M7 0V7M19 0V7M1 9V16M13 9V16" stroke="${shade(c, -0.22)}" stroke-width="1.2"/><rect x="8" width="11" height="7" fill="${shade(c, 0.06)}"/>`,
+    }),
+  },
+  { id: 'batten', name: 'Board & Batten', pattern: (c) => ({ w: 30, h: 10, body: `<rect width="6" height="10" fill="${shade(c, 0.1)}"/><rect x="6" width="1.6" height="10" fill="${shade(c, -0.3)}"/>` }) },
+  {
+    id: 'stone', name: 'Fieldstone',
+    pattern: (c) => ({
+      w: 64, h: 40,
+      body: `<rect width="64" height="40" fill="${shade(c, 0.35)}"/><g stroke="${shade(c, -0.25)}" stroke-width=".8">
+<rect x="2" y="2" width="26" height="15" rx="6" fill="${c}"/><rect x="31" y="2" width="31" height="13" rx="5" fill="${shade(c, -0.08)}"/>
+<rect x="2" y="20" width="16" height="18" rx="6" fill="${shade(c, 0.07)}"/><rect x="21" y="19" width="22" height="19" rx="7" fill="${shade(c, -0.12)}"/><rect x="46" y="18" width="16" height="20" rx="6" fill="${c}"/></g>`,
+    }),
+  },
+  { id: 'stucco', name: 'Stucco', pattern: (c) => ({ w: 12, h: 12, body: `<circle cx="3" cy="3" r=".8" fill="${shade(c, -0.15)}"/><circle cx="9" cy="8" r=".7" fill="${shade(c, 0.18)}"/>` }) },
+];
+
+// ---------- out front: front doors (the leaf's top centre is the origin; the accent is the hardware) ----------
+
+const DOOR_W = PORCH.door.x1 - PORCH.door.x0;
+const DOOR_H = PORCH.door.bottom - PORCH.door.top;
+const HW = DOOR_W / 2;
+const GLASS = '#ffd98a';
+const raised = (c, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${shade(c, -0.14)}" stroke="${shade(c, -0.32)}" stroke-width="1"/>
+<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${h - 8}" rx="1" fill="${shade(c, 0.07)}"/>`;
+const pane = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${GLASS}"/><path d="M${x + 3} ${y + h - 4}L${x + w * 0.55} ${y + 3}" stroke="#fff" stroke-width="2" opacity=".35"/>`;
+const knob = (a, y = 128) => `<rect x="${HW - 13}" y="${y - 12}" width="7" height="26" rx="3.5" fill="${shade(a, -0.15)}"/><circle cx="${HW - 9.5}" cy="${y}" r="4.6" fill="${a}" stroke="${shade(a, -0.35)}" stroke-width=".8"/>
+<circle cx="${HW - 11}" cy="${y - 1.5}" r="1.4" fill="#fff" opacity=".6"/><path d="M${HW - 9.5} ${y + 7}v3" stroke="#222" stroke-width="1.4"/>`;
+const leaf = (c, d = `M${-HW} 0H${HW}V${DOOR_H}H${-HW}Z`) => `<path d="${d}" fill="${c}"/><path d="${d}" fill="none" stroke="${shade(c, -0.35)}" stroke-width="1.4"/>`;
+
+const DOOR_STYLES = [
+  {
+    id: 'panel', name: 'Six Panel',
+    draw: (c, a) => `${leaf(c)}${[[12, 52], [76, 66], [154, 70]].map(([y, h]) => raised(c, -HW + 8, y, HW - 12, h) + raised(c, 4, y, HW - 12, h)).join('')}
+${knob(a)}<rect x="${-HW + 2}" y="${DOOR_H - 16}" width="${DOOR_W - 4}" height="13" rx="1" fill="${a}" opacity=".9"/>`,
+  },
+  {
+    id: 'craftsman', name: 'Craftsman',
+    draw: (c, a) => `${leaf(c)}<rect x="${-HW + 8}" y="10" width="${DOOR_W - 16}" height="66" fill="${shade(c, -0.3)}"/>
+${[0, 1, 2].map((i) => pane(-HW + 11 + i * 23.4, 13, 20.4, 60)).join('')}
+<rect x="${-HW + 4}" y="82" width="${DOOR_W - 8}" height="8" fill="${shade(c, 0.12)}"/><rect x="${-HW + 4}" y="90" width="${DOOR_W - 8}" height="3" fill="#000" opacity=".2"/>
+${raised(c, -HW + 8, 100, HW - 12, 126)}${raised(c, 4, 100, HW - 12, 126)}${knob(a, 136)}`,
+  },
+  {
+    id: 'arched', name: 'Arched',
+    draw: (c, a) => {
+      const top = 44;
+      const fan = `M${-HW + 8} ${top}A${HW - 8} ${top - 8} 0 0 1 ${HW - 8} ${top}Z`;
+      const rays = [-60, -30, 0, 30, 60].map((d) => { const t = (d * Math.PI) / 180; return `M0 ${top}L${r1(Math.sin(t) * (HW - 8))} ${r1(top - Math.cos(t) * (top - 8))}`; }).join('');
+      return `${leaf(c, `M${-HW} ${DOOR_H}V${top}A${HW} ${top} 0 0 1 ${HW} ${top}V${DOOR_H}Z`)}<path d="${fan}" fill="${GLASS}"/><path d="${rays}" stroke="${c}" stroke-width="2.6"/>
+<path d="${fan}" fill="none" stroke="${shade(c, -0.3)}" stroke-width="2"/>${raised(c, -HW + 8, 56, HW - 12, 168)}${raised(c, 4, 56, HW - 12, 168)}${knob(a)}`;
+    },
+  },
+  {
+    id: 'cottage', name: 'Cottage',
+    draw: (c, a) => {
+      const planks = Array.from({ length: 5 }, (_, i) => `M${r1(-HW + ((i + 1) * DOOR_W) / 6)} 0V${DOOR_H}`).join('');
+      const hinge = (y) => `<path d="M${-HW} ${y}H${-HW + 40}l6 3.5 -6 3.5H${-HW}Z" fill="${a}" stroke="${shade(a, -0.4)}" stroke-width=".8"/><circle cx="${-HW + 8}" cy="${y + 3.5}" r="1.2" fill="${shade(a, -0.5)}"/><circle cx="${-HW + 30}" cy="${y + 3.5}" r="1.2" fill="${shade(a, -0.5)}"/>`;
+      return `${leaf(c)}<path d="${planks}" stroke="${shade(c, -0.3)}" stroke-width="1.4"/><rect x="-22" y="24" width="44" height="44" fill="${shade(c, -0.3)}"/>
+${pane(-19, 27, 17.5, 17.5)}${pane(1.5, 27, 17.5, 17.5)}${pane(-19, 47.5, 17.5, 17.5)}${pane(1.5, 47.5, 17.5, 17.5)}
+${hinge(40)}${hinge(DOOR_H - 48)}<path d="M${HW - 12} 116v24" stroke="${a}" stroke-width="3" stroke-linecap="round"/><circle cx="${HW - 12}" cy="114" r="3.4" fill="${a}"/>`;
+    },
+  },
+  {
+    id: 'dutch', name: 'Dutch',
+    draw: (c, a) => `${leaf(c)}${raised(c, -HW + 8, 10, DOOR_W - 16, 96)}<rect x="${-HW - 2}" y="112" width="${DOOR_W + 4}" height="7" rx="1" fill="${shade(c, 0.15)}"/><rect x="${-HW}" y="119" width="${DOOR_W}" height="3" fill="#000" opacity=".25"/>
+${raised(c, -HW + 8, 128, HW - 12, 100)}${raised(c, 4, 128, HW - 12, 100)}${knob(a, 146)}${knob(a, 92)}`,
+  },
+];
+
+/** The front of the house: siding, windows, the door in its casing, porch lights and the doorstep. */
+export function porchMarkup(door, siding) {
+  const sid = optionOf(ROOM_PART.siding, siding);
+  const trim = siding.accent;
+  const dc = door.color;
+  const { ground, landing: l, step: s } = PORCH;
+  const shutter = (x, y, h) => `<rect x="${x}" y="${y}" width="14" height="${h}" fill="${dc}" stroke="${shade(dc, -0.35)}" stroke-width="1"/>
+<path d="${Array.from({ length: Math.floor((h - 8) / 6) }, (_, i) => `M${x + 3} ${y + 6 + i * 6}h8`).join('')}" stroke="${shade(dc, -0.3)}" stroke-width="1.4"/>`;
+  const win = (x, y, w, h, tree = false) => `${shutter(x - 22, y - 6, h + 12)}${shutter(x + w + 8, y - 6, h + 12)}
+<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${h + 12}" fill="${trim}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f3b45c"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#porch-pane-g)"/>
+${tree ? `<path d="M${x + 22} ${y + h}l12 -44l12 44Z" fill="#1f5a33"/>${[[0, 14], [-6, 28], [6, 24], [-2, 38], [8, 38]].map(([dx, dy], i) => `<circle cx="${x + 34 + dx}" cy="${y + h - 46 + dy}" r="1.6" fill="${['#ff4d5e', '#ffc93c', '#4da3ff', '#3ddc84', '#ff8c42'][i]}"/>`).join('')}` : ''}
+<path d="M${x + w / 2} ${y}V${y + h}M${x} ${y + h / 2}H${x + w}" stroke="${trim}" stroke-width="4"/><rect x="${x - 10}" y="${y + h + 5}" width="${w + 20}" height="7" rx="1" fill="${trim}"/><rect x="${x - 8}" y="${y + h + 12}" width="${w + 16}" height="3" fill="#000" opacity=".18"/>`;
+  const lamp = (x) => `<circle cx="${x}" cy="262" r="34" fill="#ffcf7a" class="halo"/><rect x="${x - 5}" y="258" width="10" height="30" rx="2" fill="#26302f"/>
+<path d="M${x - 9} 246H${x + 9}L${x + 7} 278H${x - 7}Z" fill="#ffe7a3" stroke="#26302f" stroke-width="2.4" stroke-linejoin="round"/><path d="M${x} 250V274" stroke="#26302f" stroke-width="1.2"/>
+<path d="M${x - 13} 247H${x + 13}L${x} 234Z" fill="#26302f"/><rect x="${x - 8}" y="277" width="16" height="4" rx="1" fill="#26302f"/>`;
+  // A slab drawn as its top surface (back edge to the wider front edge) over its riser.
+  const slab = (p, fill) => `<path d="M${p.x0} ${p.back}H${p.x1}L${p.x1 + p.flare} ${p.front}H${p.x0 - p.flare}Z" fill="${shade(fill, 0.14)}"/>
+<rect x="${p.x0 - p.flare}" y="${p.front}" width="${p.x1 - p.x0 + 2 * p.flare}" height="${p.foot - p.front}" fill="${fill}"/><rect x="${p.x0 - p.flare}" y="${p.front}" width="${p.x1 - p.x0 + 2 * p.flare}" height="2" fill="#fff" opacity=".35"/>`;
+  return `<defs><radialGradient id="porch-pane-g" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#fff2c0"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs>
+<g transform="translate(${PORCH.x} 0)">
+${surface(sid, siding.color, trim, 'porch-siding', 0, 56, VIEW_W, ground - 56)}<rect y="56" width="${VIEW_W}" height="${ground - 56}" fill="url(#wall-shade)" opacity=".5"/>
+<rect y="46" width="${VIEW_W}" height="11" fill="${trim}"/><rect y="56" width="${VIEW_W}" height="6" fill="#9aa5ae"/><rect y="62" width="${VIEW_W}" height="4" fill="#000" opacity=".22"/>
+${win(64, 90, 56, 70)}${win(172, 90, 56, 70)}${win(280, 90, 56, 70)}${win(26, 228, 64, 108, true)}${win(310, 228, 64, 108)}
+<rect y="444" width="${VIEW_W}" height="${ground - 444}" fill="#8f8a84"/><rect y="442" width="${VIEW_W}" height="4" fill="#a7a29b"/><path d="M0 457H400${Array.from({ length: 10 }, (_, i) => `M${i * 40 + 20} 446V457M${i * 40} 457V470`).join('')}" stroke="#77726c" stroke-width="1.2"/>
+<path d="M128 216H272L200 174Z" fill="${trim}"/><path d="M144 211H256L200 182Z" fill="${shade(trim, -0.1)}"/><rect x="128" y="212" width="144" height="6" fill="${shade(trim, -0.18)}"/>
+<rect x="142" y="218" width="116" height="${ground - 218}" fill="${trim}"/><rect x="152" y="222" width="96" height="${ground - 222}" fill="#2a2420"/>
+<g transform="translate(${(PORCH.door.x0 + PORCH.door.x1) / 2} ${PORCH.door.top})">${optionOf(ROOM_PART.door, door).draw(dc, door.accent)}</g>
+${lamp(126)}${lamp(274)}
+${slab(s, '#b3ada3')}${slab(l, '#bdb6aa')}<rect x="${s.x0 - s.flare}" y="${s.foot}" width="${s.x1 - s.x0 + 2 * s.flare}" height="4" fill="#000" opacity=".12"/>
+<path d="M${s.x0 - s.flare} ${s.front}q8 -5 18 -2q6 -4 12 0q-8 6 -30 2Z M${s.x1 + s.flare} ${s.front}q-8 -5 -18 -2q-6 -4 -12 0q8 6 30 2Z" fill="#f4f8fc"/>
+</g>`;
+}
 
 // ---------- windows ----------
 
@@ -385,6 +546,138 @@ ${CHANDELIER_ARMS.map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="3.6" ry="
   },
 ];
 
+// ---------- wall art (drawn around its centre) ----------
+
+export const FRAME_COLORS = [
+  { name: 'Walnut', hex: '#8a5a36' },
+  { name: 'Dark Wood', hex: '#4e2d17' },
+  { name: 'Gold', hex: '#c9a227' },
+  { name: 'Silver', hex: '#b8c2cc' },
+  { name: 'Black', hex: '#2b2522' },
+  { name: 'White', hex: '#f4efe6' },
+  { name: 'Cream', hex: '#e8dcc4' },
+  { name: 'Cranberry', hex: '#8f1d2c' },
+  { name: 'Pine', hex: '#1f5a3a' },
+  { name: 'Navy', hex: '#24407a' },
+  { name: 'Sage', hex: '#a9bfa3' },
+  { name: 'Blush', hex: '#f2c4cf' },
+];
+
+const pine = (x, base, h, c = '#2a6a4a') => `<path d="M${r1(x - h * 0.36)} ${r1(base)}L${r1(x)} ${r1(base - h)}L${r1(x + h * 0.36)} ${r1(base)}Z" fill="${c}"/>`;
+const dots = (w, h, pts) => pts.map(([fx, fy], i) => `<circle cx="${r1(w * fx)}" cy="${r1(h * fy)}" r="${i % 2 ? 0.6 : 0.9}" fill="#fff" opacity=".8"/>`).join('');
+
+/** Someone from the shoulders up, standing on the bottom edge `base`; `s` scales an adult (about 34 units tall). */
+function person(x, base, s, { skin, hair, top, hat = false }) {
+  const y = base - 21 * s; // head centre
+  const r = 6.5 * s;
+  return `<path d="M${r1(x - 11 * s)} ${r1(base)}Q${r1(x - 11 * s)} ${r1(base - 13 * s)} ${r1(x)} ${r1(base - 13 * s)}Q${r1(x + 11 * s)} ${r1(base - 13 * s)} ${r1(x + 11 * s)} ${r1(base)}Z" fill="${top}"/>
+<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="${skin}"/><path d="M${r1(x - r)} ${r1(y)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x + r)} ${r1(y)}Q${r1(x)} ${r1(y - r * 0.4)} ${r1(x - r)} ${r1(y)}Z" fill="${hair}"/>${
+    hat
+      ? `<path d="M${r1(x - r)} ${r1(y - r * 0.5)}Q${r1(x)} ${r1(y - r * 2.6)} ${r1(x + r * 1.5)} ${r1(y - r * 1.2)}L${r1(x + r)} ${r1(y - r * 0.5)}Z" fill="#d62839"/><rect x="${r1(x - r * 1.05)}" y="${r1(y - r * 0.75)}" width="${r1(r * 2.1)}" height="${r1(r * 0.45)}" rx="${r1(r * 0.2)}" fill="#fff"/><circle cx="${r1(x + r * 1.5)}" cy="${r1(y - r * 1.2)}" r="${r1(r * 0.3)}" fill="#fff"/>`
+      : ''
+  }`;
+}
+const DAD = { skin: '#e8b896', hair: '#5a3620', top: '#8f1d2c' };
+const MOM = { skin: '#c68e6a', hair: '#2b1a12', top: '#2e7d46' };
+const KID = { skin: '#f0c8a8', hair: '#c98b3a', top: '#24407a', hat: true };
+const GRAN = { skin: '#e8c0a4', hair: '#e6e2da', top: '#7a4a9c' };
+
+/** Picture contents filling [0, w] × [0, h]. */
+const PICTURES = {
+  winter: (w, h) => `<rect width="${w}" height="${h}" fill="#1b3160"/>${dots(w, h, [[0.12, 0.18], [0.34, 0.1], [0.52, 0.26], [0.9, 0.42], [0.2, 0.4]])}
+<circle cx="${r1(w * 0.76)}" cy="${r1(h * 0.24)}" r="${r1(h * 0.09)}" fill="#fdf3c8"/>
+<path d="M0 ${r1(h * 0.72)}Q${r1(w * 0.25)} ${r1(h * 0.54)} ${r1(w * 0.5)} ${r1(h * 0.68)}T${w} ${r1(h * 0.62)}V${h}H0Z" fill="#eef4fb"/>${pine(w * 0.22, h * 0.76, h * 0.3)}${pine(w * 0.34, h * 0.8, h * 0.22)}${pine(w * 0.7, h * 0.7, h * 0.24, '#1f4f3a')}`,
+  tree: (w, h) => {
+    const cx = w / 2;
+    const tier = (top, bottom, hw) => `<path d="M${r1(cx)} ${r1(top)}L${r1(cx + hw)} ${r1(bottom)}H${r1(cx - hw)}Z" fill="#2e7d46"/>`;
+    return `<rect width="${w}" height="${h}" fill="#5a1620"/><rect y="${r1(h * 0.84)}" width="${w}" height="${r1(h * 0.16)}" fill="#3a0e14"/>
+${tier(h * 0.46, h * 0.86, h * 0.3)}${tier(h * 0.3, h * 0.66, h * 0.23)}${tier(h * 0.16, h * 0.46, h * 0.16)}
+${[[-0.12, 0.74, '#e8b931'], [0.14, 0.78, '#8fd6f5'], [0.04, 0.56, '#f2b8c6'], [-0.06, 0.4, '#e8b931']].map(([dx, fy, c]) => `<circle cx="${r1(cx + dx * h)}" cy="${r1(h * fy)}" r="${r1(h * 0.035)}" fill="${c}"/>`).join('')}
+<polygon points="${starPoints(h * 0.08, h * 0.035)}" transform="translate(${r1(cx)} ${r1(h * 0.16)})" fill="#e8b931"/>`;
+  },
+  snowman: (w, h) => {
+    const cx = w / 2;
+    return `<rect width="${w}" height="${h}" fill="#a9d3ef"/>${dots(w, h, [[0.15, 0.2], [0.8, 0.14], [0.3, 0.5], [0.86, 0.46]])}
+<path d="M0 ${r1(h * 0.76)}Q${r1(cx)} ${r1(h * 0.64)} ${w} ${r1(h * 0.76)}V${h}H0Z" fill="#fbfcfd"/>
+<circle cx="${r1(cx)}" cy="${r1(h * 0.74)}" r="${r1(h * 0.16)}" fill="#fff" stroke="#cfe0ea" stroke-width=".6"/><circle cx="${r1(cx)}" cy="${r1(h * 0.5)}" r="${r1(h * 0.11)}" fill="#fff" stroke="#cfe0ea" stroke-width=".6"/>
+<circle cx="${r1(cx)}" cy="${r1(h * 0.32)}" r="${r1(h * 0.08)}" fill="#fff" stroke="#cfe0ea" stroke-width=".6"/>
+<rect x="${r1(cx - h * 0.07)}" y="${r1(h * 0.1)}" width="${r1(h * 0.14)}" height="${r1(h * 0.12)}" fill="#2b2522"/><rect x="${r1(cx - h * 0.11)}" y="${r1(h * 0.21)}" width="${r1(h * 0.22)}" height="${r1(h * 0.03)}" fill="#2b2522"/>
+<path d="M${r1(cx)} ${r1(h * 0.33)}l${r1(h * 0.09)} ${r1(h * 0.015)}l${r1(-h * 0.09)} ${r1(h * 0.02)}Z" fill="#f08a24"/>
+<path d="M${r1(cx - h * 0.1)} ${r1(h * 0.4)}H${r1(cx + h * 0.1)}V${r1(h * 0.44)}H${r1(cx - h * 0.1)}Z M${r1(cx + h * 0.04)} ${r1(h * 0.42)}v${r1(h * 0.12)}h${r1(h * 0.05)}v${r1(-h * 0.12)}Z" fill="#d62839"/>`;
+  },
+  poinsettia: (w, h) => {
+    const cx = w / 2;
+    const cy = h * 0.46;
+    const L = h * 0.3;
+    const leaf = (deg, len, c) => `<ellipse cx="0" cy="${r1(-len / 2)}" rx="${r1(len * 0.2)}" ry="${r1(len / 2)}" fill="${c}" transform="translate(${r1(cx)} ${r1(cy)}) rotate(${deg})"/>`;
+    return `<rect width="${w}" height="${h}" fill="#2b2522"/><path d="M${r1(cx - h * 0.16)} ${r1(h * 0.7)}H${r1(cx + h * 0.16)}L${r1(cx + h * 0.12)} ${h}H${r1(cx - h * 0.12)}Z" fill="#c9a227"/>
+${[30, 100, 170, 250, 320].map((d) => leaf(d, L * 1.1, '#2e7d46')).join('')}${[0, 72, 144, 216, 288].map((d) => leaf(d, L, '#d62839')).join('')}
+${[36, 108, 180, 252, 324].map((d) => leaf(d, L * 0.7, '#b3202e')).join('')}<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(h * 0.05)}" fill="#e8b931"/>`;
+  },
+  wreath: (w, h) => {
+    const m = Math.min(w, h);
+    return `<rect width="${w}" height="${h}" fill="#efe6d6"/><g transform="translate(${r1(w / 2)} ${r1(h / 2)}) scale(${r1(m / 120)})">${wreathBase()}${[[-30, 24], [-14, 34], [30, 22], [36, -8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#d62839"/>`).join('')}<g transform="translate(0 36) scale(1.6)">${bowShape('#d62839')}</g></g>`;
+  },
+  ornament: (w, h) => {
+    const r = Math.min(w, h) * 0.26;
+    const cy = h * 0.58;
+    return `<rect width="${w}" height="${h}" fill="#24407a"/><path d="M${r1(w / 2)} 0V${r1(cy - r)}" stroke="#e8b931" stroke-width=".8"/>
+<rect x="${r1(w / 2 - r * 0.3)}" y="${r1(cy - r - r * 0.25)}" width="${r1(r * 0.6)}" height="${r1(r * 0.3)}" fill="#e8b931"/><circle cx="${r1(w / 2)}" cy="${r1(cy)}" r="${r1(r)}" fill="#d62839"/>
+<path d="M${r1(w / 2 - r)} ${r1(cy)}H${r1(w / 2 + r)}" stroke="#e8b931" stroke-width="${r1(r * 0.25)}"/><circle cx="${r1(w / 2 - r * 0.35)}" cy="${r1(cy - r * 0.4)}" r="${r1(r * 0.2)}" fill="#fff" opacity=".6"/>`;
+  },
+  snowflake: (w, h) => `<rect width="${w}" height="${h}" fill="#7fa7c9"/>${dots(w, h, [[0.12, 0.2], [0.86, 0.26], [0.2, 0.8], [0.82, 0.78]])}<g transform="translate(${r1(w / 2)} ${r1(h / 2)}) scale(${r1(Math.min(w, h) / 34)})">${snowflakeShape('#fff', 1.6)}</g>`,
+  family: (w, h) => {
+    const s = h / 40;
+    return `<rect width="${w}" height="${h}" fill="#cfe3e8"/><rect y="${r1(h * 0.78)}" width="${w}" height="${r1(h * 0.22)}" fill="#e9f2f5"/>
+${pine(w * 0.12, h * 0.8, h * 0.5, '#7fae8f')}${pine(w * 0.9, h * 0.8, h * 0.42, '#7fae8f')}
+${person(w * 0.3, h, s, DAD)}${person(w * 0.7, h, s * 0.95, MOM)}${person(w * 0.5, h, s * 0.75, KID)}${person(w * 0.86, h, s * 0.6, { ...KID, skin: '#c68e6a', hair: '#2b1a12', top: '#d62839' })}`;
+  },
+  portrait: (w, h) => `<rect width="${w}" height="${h}" fill="#f0d9de"/>${person(w / 2, h, h / 32, GRAN)}`,
+  couple: (w, h) => `<rect width="${w}" height="${h}" fill="#e3ecd9"/>${person(w * 0.36, h, h / 32, { ...DAD, hat: true })}${person(w * 0.64, h, h / 33, { ...MOM, hat: true })}`,
+  child: (w, h) => `<rect width="${w}" height="${h}" fill="#dbe4f3"/>${person(w / 2, h, h / 30, KID)}`,
+  dog: (w, h) => {
+    const cx = w / 2;
+    const cy = h * 0.52;
+    const r = h * 0.24;
+    return `<rect width="${w}" height="${h}" fill="#f3e3c3"/>
+<ellipse cx="${r1(cx - r * 0.9)}" cy="${r1(cy + r * 0.1)}" rx="${r1(r * 0.4)}" ry="${r1(r * 0.85)}" fill="#6b4226" transform="rotate(14 ${r1(cx - r * 0.9)} ${r1(cy)})"/><ellipse cx="${r1(cx + r * 0.9)}" cy="${r1(cy + r * 0.1)}" rx="${r1(r * 0.4)}" ry="${r1(r * 0.85)}" fill="#6b4226" transform="rotate(-14 ${r1(cx + r * 0.9)} ${r1(cy)})"/>
+<path d="M${r1(cx - r * 1.1)} ${h}Q${r1(cx)} ${r1(cy + r * 0.6)} ${r1(cx + r * 1.1)} ${h}Z" fill="#c08a56"/><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="#c08a56"/>
+<rect x="${r1(cx - r * 0.85)}" y="${r1(cy + r * 0.9)}" width="${r1(r * 1.7)}" height="${r1(r * 0.25)}" rx="${r1(r * 0.12)}" fill="#d62839"/><circle cx="${r1(cx)}" cy="${r1(cy + r * 1.2)}" r="${r1(r * 0.14)}" fill="#e8b931"/>
+<ellipse cx="${r1(cx)}" cy="${r1(cy + r * 0.45)}" rx="${r1(r * 0.45)}" ry="${r1(r * 0.32)}" fill="#e6c49a"/><ellipse cx="${r1(cx)}" cy="${r1(cy + r * 0.3)}" rx="${r1(r * 0.16)}" ry="${r1(r * 0.11)}" fill="#2b2522"/>
+<circle cx="${r1(cx - r * 0.38)}" cy="${r1(cy - r * 0.15)}" r="${r1(r * 0.11)}" fill="#2b2522"/><circle cx="${r1(cx + r * 0.38)}" cy="${r1(cy - r * 0.15)}" r="${r1(r * 0.11)}" fill="#2b2522"/>`;
+  },
+};
+
+/** A framed picture with its top-left corner at (x, y): frame in `c`, mat in `a`. */
+function framed(x, y, w, h, c, a, picture, border, mat) {
+  const inset = border + mat;
+  const pw = w - 2 * inset;
+  const ph = h - 2 * inset;
+  return `<rect x="${x + 2}" y="${y + 3}" width="${w}" height="${h}" fill="#000" opacity=".22"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${shade(c, -0.3)}"/>
+<rect x="${x + 0.8}" y="${y + 0.8}" width="${w - 1.6}" height="${h - 1.6}" fill="${c}"/><rect x="${x + 0.8}" y="${y + 0.8}" width="${w - 1.6}" height="1.2" fill="#fff" opacity=".25"/>
+<rect x="${x + border}" y="${y + border}" width="${w - 2 * border}" height="${h - 2 * border}" fill="${a}"/>
+<g transform="translate(${x + inset} ${y + inset})">${picture(pw, ph)}</g><rect x="${x + inset}" y="${y + inset}" width="${pw}" height="${ph}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width=".8"/>`;
+}
+
+/** A group of frames laid out as [picture, x, y, w, h] around the centre. */
+const arrangement = (frames) => (c, a) => frames.map(([pic, x, y, w, h]) => framed(x, y, w, h, c, a, PICTURES[pic], 3, 2.5)).join('');
+const painting = (pic) => (c, a) => framed(-40, -32, 80, 64, c, a, PICTURES[pic], 5, 4);
+
+const ARTWORK = [
+  { id: 'winter', name: 'Winter Night', accentName: 'Mat', box: [80, 64], draw: painting('winter') },
+  { id: 'tree', name: 'Christmas Tree', accentName: 'Mat', box: [80, 64], draw: painting('tree') },
+  { id: 'snowman', name: 'Snowman', accentName: 'Mat', box: [80, 64], draw: painting('snowman') },
+  { id: 'poinsettia', name: 'Poinsettia', accentName: 'Mat', box: [80, 64], draw: painting('poinsettia') },
+  {
+    id: 'gallery', name: 'Gallery Wall', accentName: 'Mats', box: [100, 140],
+    draw: arrangement([['winter', -50, -70, 56, 42], ['wreath', 12, -70, 38, 38], ['tree', -50, -22, 36, 48], ['snowman', -8, -26, 58, 42], ['ornament', -50, 32, 38, 38], ['snowflake', -6, 22, 56, 40]]),
+  },
+  {
+    id: 'family', name: 'Family Photos', accentName: 'Mats', box: [100, 140],
+    draw: arrangement([['family', -46, -70, 92, 54], ['portrait', -50, -10, 38, 44], ['couple', -6, -10, 56, 36], ['child', -46, 40, 32, 30], ['dog', 0, 32, 50, 38]]),
+  },
+];
+
 // ---------- catalog ----------
 
 const WINDOWED = WINDOWS.map((w) => w.scene);
@@ -395,22 +688,28 @@ const PREVIEW_WINDOW = { x0: 62, x1: 98, top: 28, bottom: 92, floor: 126, arch: 
  * Values are { style, color, accent }.
  */
 export const ROOM_PARTS = [
-  { id: 'wall', name: 'Walls', palette: WALL_COLORS, accentName: 'Pattern', view: '0 0 160 128', options: WALLPAPERS, initial: { style: 'stripes', color: '#1f4442', accent: '#f2efe8' } },
+  { id: 'wall', name: 'Walls', scenes: INDOOR, palette: WALL_COLORS, accentName: 'Pattern', view: '0 0 160 128', options: WALLPAPERS, initial: { style: 'stripes', color: '#1f4442', accent: '#f2efe8' } },
   {
-    id: 'floor', name: 'Floor', perScene: true, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
+    id: 'floor', name: 'Floor', perScene: true, scenes: INDOOR, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
-    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' } },
+    initialFor: { kitchen: { style: 'checker', color: '#4b525b' }, dining: { style: 'parquet', color: '#a0703f' }, powder: { style: 'checker', color: '#2b2522' }, bedroom: { style: 'carpet', color: '#d8cfbf' }, closet: { style: 'parquet', color: '#d1ab72' }, attic: { style: 'rustic', color: '#8a6a4a' } },
   },
   {
-    id: 'rug', name: 'Rug', perScene: true, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
-    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' } },
+    id: 'rug', name: 'Rug', perScene: true, scenes: INDOOR, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,
+    initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' }, initialFor: { mantel: { style: 'oval' }, powder: { style: 'fur', color: '#f4f6fa' }, closet: { style: 'round' } },
   },
   { id: 'curtains', name: 'Curtains', perScene: true, scenes: WINDOWED, palette: COLORS, accentName: 'Trim', view: '0 0 160 128', options: CURTAINS, initial: { style: 'none', color: '#8f1d2c', accent: '#e8b931' } },
   { id: 'windowDecor', name: 'Window', perScene: true, scenes: WINDOWED, palette: COLORS, multi: true, view: '0 0 160 128', options: DECOR, initial: { style: 'none', color: MULTI, accent: '#e8b931' } },
   {
-    id: 'chandelier', name: 'Chandelier', perScene: true, scenes: Object.keys(CHANDELIERS), palette: CHANDELIER_COLORS, view: '0 0 160 128', options: CHANDELIER_STYLES,
-    initial: { style: 'brass', color: '#c9a227', accent: '#f4efe2' },
+    id: 'art', name: 'Wall Art', perScene: true, scenes: Object.keys(ART_SPOTS), palette: FRAME_COLORS, view: '0 0 160 128', options: ARTWORK,
+    initial: { style: 'winter', color: '#8a5a36', accent: '#f4efe6' },
   },
+  {
+    id: 'chandelier', name: 'Chandelier', perScene: true, scenes: Object.keys(CHANDELIERS), palette: CHANDELIER_COLORS, view: '0 0 160 128', options: CHANDELIER_STYLES,
+    initial: { style: 'brass', color: '#c9a227', accent: '#f4efe2' }, initialFor: { closet: { style: 'crystal' } },
+  },
+  { id: 'door', name: 'Door', scenes: OUTDOOR, palette: DOOR_COLORS, accentName: 'Hardware', view: '0 0 160 128', options: DOOR_STYLES, initial: { style: 'panel', color: '#1f5a3a', accent: '#d8b74a' } },
+  { id: 'siding', name: 'Siding', scenes: OUTDOOR, palette: SIDING_COLORS, accentName: 'Trim', view: '0 0 160 128', options: SIDINGS, initial: { style: 'brick', color: '#9c3b32', accent: '#f2efe8' } },
 ];
 export const ROOM_PART = Object.fromEntries(ROOM_PARTS.map((p) => [p.id, p]));
 
@@ -440,18 +739,18 @@ export const optionOf = (part, v) => part.options.find((o) => o.id === v.style);
 
 export function wallMarkup(v) {
   const opt = optionOf(ROOM_PART.wall, v);
-  return `${surface(opt, v.color, v.accent, 'room-wp', 0, 0, W, WALL_H)}<rect width="${W}" height="${WALL_H}" fill="url(#wall-shade)"/>`;
+  return SPANS.map(([x0, x1], i) => `${surface(opt, v.color, v.accent, `room-wp-${i}`, x0, 0, x1 - x0, WALL_H)}<rect x="${x0}" width="${x1 - x0}" height="${WALL_H}" fill="url(#wall-shade)"/>`).join('');
 }
 
 /** Each room's floor in its own segment, with a threshold line where two rooms meet. */
 export function floorMarkup(floors) {
-  const segments = SCENES.map((sc) => {
+  const segments = SCENES.filter((sc) => floors[sc.id]).map((sc) => {
     const v = floors[sc.id];
     const seam = sc.x > 0 ? `<rect x="${sc.x - 1.5}" y="${FLOOR_Y}" width="3" height="${FLOOR_H}" fill="#000" opacity=".2"/>` : '';
     return surface(optionOf(ROOM_PART.floor, v), v.color, v.accent, `room-fl-${sc.id}`, sc.x, FLOOR_Y, VIEW_W, FLOOR_H) + seam;
   }).join('');
-  return `${segments}<rect y="${FLOOR_Y}" width="${W}" height="${FLOOR_H}" fill="url(#floor-shade)"/>
-<rect y="460" width="${W}" height="12" fill="#e8dcc8"/><rect y="470" width="${W}" height="2" fill="#000" opacity=".2"/>`;
+  return `${segments}${SPANS.map(([x0, x1]) => `<rect x="${x0}" y="${FLOOR_Y}" width="${x1 - x0}" height="${FLOOR_H}" fill="url(#floor-shade)"/>
+<rect x="${x0}" y="460" width="${x1 - x0}" height="12" fill="#e8dcc8"/><rect x="${x0}" y="470" width="${x1 - x0}" height="2" fill="#000" opacity=".2"/>`).join('')}`;
 }
 
 export function rugsMarkup(rugs) {
@@ -473,6 +772,15 @@ export function chandeliersMarkup(chandeliers) {
     .join('');
 }
 
+export function artMarkup(art) {
+  return Object.entries(art)
+    .map(([scene, v]) => {
+      const p = ART_SPOTS[scene];
+      return `<g transform="translate(${p.x} ${p.y})">${optionOf(ROOM_PART.art, v).draw(v.color, v.accent)}</g>`;
+    })
+    .join('');
+}
+
 export function windowsMarkup(curtains, decor) {
   return WINDOWS.map((w) => {
     const d = decor[w.scene];
@@ -490,6 +798,16 @@ export function optionPreview(part, opt, v) {
       return `${surface(opt, v.color, v.accent, `pv-floor-${opt.id}`, 0, 0, 160, 128)}<rect width="160" height="128" fill="url(#floor-shade)"/>`;
     case 'chandelier':
       return `<rect width="160" height="128" fill="#43284a"/><g transform="translate(80 72) scale(1.35)">${opt.draw(v.color, v.accent, 54)}</g>`;
+    case 'door':
+      return `<rect width="160" height="128" fill="#9c3b32"/><rect x="50" y="4" width="60" height="124" fill="#f2efe8"/><rect x="55" y="7" width="50" height="121" fill="#2a2420"/>
+<g transform="translate(80 9) scale(.5)">${opt.draw(v.color, v.accent)}</g>`;
+    case 'siding':
+      return `${surface(opt, v.color, v.accent, `pv-siding-${opt.id}`, 0, 0, 160, 128)}<rect x="46" y="26" width="68" height="76" fill="${v.accent}"/><rect x="52" y="32" width="56" height="64" fill="#f3b45c"/>
+<path d="M80 32V96M52 64H108" stroke="${v.accent}" stroke-width="4"/><rect x="40" y="102" width="80" height="7" fill="${v.accent}"/>`;
+    case 'art': {
+      const s = r1(Math.min(144 / opt.box[0], 116 / opt.box[1]));
+      return `<rect width="160" height="128" fill="#2a5250"/><g transform="translate(80 64) scale(${s})">${opt.draw(v.color, v.accent)}</g>`;
+    }
     case 'rug':
       // Rugs lie flat in perspective; stretch them so the tile shows the pattern.
       return `<rect x="-160" y="-118" width="320" height="236" fill="#7a5136"/>${

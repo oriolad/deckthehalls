@@ -114,13 +114,13 @@ const HEART = 'M0 3.6C-4.8 .2 -7.4 -2.2 -7.4 -4.8C-7.4 -7.1 -5.6 -8.6 -3.7 -8.6C
  * Put the cat in `layer`, sitting in `scene`. `onHeart` runs once for every heart it gives you;
  * `onAte(kind)` when it finishes a treat or a bowl of food.
  */
-export function createCat(layer, { scene, onHeart, onAte }) {
+export function createCat(layer, { onHeart, onAte }) {
   layer.innerHTML = `<g class="cat"></g><g class="cat-bowl" transform="translate(${BOWL.x} ${BOWL.y}) scale(1.2)"></g><g class="cat-treats"></g><g class="cat-fx"></g>`;
   const [el, bowlEl, treatsEl, fxEl] = layer.children;
   const cat = {
-    room: scene,
-    x: ROOM[scene] + rand(120, VIEW_W - 120),
-    dir: Math.random() < 0.5 ? 1 : -1,
+    room: '',
+    x: 0,
+    dir: 1,
     mode: 'sit', // sit | pet | walk | run | eat
     target: 0,
     task: null, // { kind, x, el?, ready } — a treat or the bowl the cat is heading for or eating
@@ -132,6 +132,7 @@ export function createCat(layer, { scene, onHeart, onAte }) {
   let restTimer = 0;
   let mealTimer = 0;
   let biteTimer = 0;
+  let heartTimers = [];
   let lastHeart = 0;
 
   const setBowl = (n) => {
@@ -219,7 +220,7 @@ export function createCat(layer, { scene, onHeart, onAte }) {
       else t.el.remove();
       onAte(t.kind);
       settle('pet', 2200);
-      for (let i = 0; i < hearts; i++) setTimeout(heart, i * 160);
+      heartTimers = Array.from({ length: hearts }, (_, i) => setTimeout(heart, i * 160));
     }, ms);
   }
 
@@ -248,10 +249,18 @@ export function createCat(layer, { scene, onHeart, onAte }) {
     onHeart();
   }
 
-  draw();
-  settle('sit');
-
   return {
+    /** A game opened in `sceneId`: the cat is sitting somewhere in the room, next to an empty bowl. */
+    enter(sceneId) {
+      dropTask();
+      heartTimers.forEach(clearTimeout); // a meal's hearts belong to the game it was eaten in
+      stop();
+      setBowl(0);
+      cat.room = sceneId;
+      cat.x = ROOM[sceneId] + rand(120, VIEW_W - 120);
+      cat.dir = Math.random() < 0.5 ? 1 : -1;
+      settle('sit');
+    },
     /** You moved to another room: the cat runs after you. */
     follow(sceneId) {
       dropTask();
