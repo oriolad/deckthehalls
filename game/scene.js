@@ -16,10 +16,11 @@ const BK = 4000; // x offset of the book nook scene
 const KR = 4400; // x offset of the kids' room scene
 const CR = 4800; // x offset of the wrapping room scene
 const ST = 5200; // x offset of the study scene
-const KB = 5600; // x offset of the kids' bathroom scene
-const FD = 6400; // x offset of the front door scene, a scene's width past the house so no room shows beside it
-const AT = 7200; // x offset of the attic scene, a scene's width past the front door for the same reason
-const BY = 8000; // x offset of the snowman yard, a scene's width past the attic for the same reason
+const CT = 5600; // x offset of the cat room scene
+const KB = 6000; // x offset of the kids' bathroom scene
+const FD = 6800; // x offset of the front door scene, a scene's width past the house so no room shows beside it
+const AT = 7600; // x offset of the attic scene, a scene's width past the front door for the same reason
+const BY = 8400; // x offset of the snowman yard, a scene's width past the attic for the same reason
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -37,6 +38,7 @@ export const SCENES = [
   { id: 'kidsroom', name: "Kids' Room", x: KR, floor: 1 },
   { id: 'craftroom', name: 'Wrapping Room', x: CR, floor: 1 },
   { id: 'study', name: 'Study', x: ST, floor: 1 },
+  { id: 'catroom', name: 'Cat Room', x: CT, floor: 1 },
   { id: 'kidsbath', name: "Kids' Bath", x: KB, floor: 1 },
   // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
   { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
@@ -62,6 +64,7 @@ export const WINDOWS = [
   { scene: 'kidsroom', x0: KR + 214, x1: KR + 290, top: 84, bottom: 212, floor: 468, arch: false },
   { scene: 'craftroom', x0: CR + 160, x1: CR + 240, top: 100, bottom: 222, floor: 390, arch: true },
   { scene: 'study', x0: ST + 312, x1: ST + 376, top: 100, bottom: 240, floor: 468, arch: false },
+  { scene: 'catroom', x0: CT + 168, x1: CT + 232, top: 150, bottom: 262, floor: 468, arch: true },
   { scene: 'kidsbath', x0: KB + 164, x1: KB + 236, top: 92, bottom: 196, floor: 284, arch: false },
 ];
 /** Where each scene's rug lies. */
@@ -80,6 +83,7 @@ export const RUG_SPOTS = {
   kidsroom: { x: KR + 250, y: 566, s: 0.85 },
   craftroom: { x: CR + 200, y: 578, s: 0.9 },
   study: { x: ST + 200, y: 576, s: 0.9 },
+  catroom: { x: CT + 200, y: 574, s: 0.85 },
   kidsbath: { x: KB + 200, y: 566, s: 0.75 },
   attic: { x: AT + 200, y: 584, s: 0.85 },
 };
@@ -140,6 +144,24 @@ const CRAFT_TABLE = { backY: 392, frontY: 424, backL: 98, backR: 302, frontL: 82
 export const CORKBOARD = { x: ST + 200, y: 250, w: 160, h: 112 };
 export const OFFICE_CHAIR = { x: ST + 200, y: 404 };
 const DESK_Y = 376; // top of the study desk
+
+/**
+ * Cat room: the cat tree stands on the left, the grooming vanity on the right under its mirror, a window between
+ * them. The cat sits on CAT_PERCHES (where its paws go, world coordinates) when you tap inside a perch's `hit`
+ * area; a perch is climbed to from the one it is reached `from`, the others straight from the floor. The name
+ * sign's string hangs between two nails `span` apart, centred on (x, y).
+ */
+const CAT_TREE = { condo: 384, shelf: 290, cradle: 206 }; // local: tops of the condo and the shelf, the cradle's rim
+const VANITY_Y = 372; // top of the grooming vanity
+const GROOM_MIRROR = { x: 322, y: 262, rx: 44, ry: 56 }; // local; low enough to clear the nav button
+export const CAT_PERCHES = {
+  top: { x: CT + 120, y: CAT_TREE.cradle + 2, from: 'shelf', hit: [CT + 8, 110, CT + 172, 254] },
+  shelf: { x: CT + 52, y: CAT_TREE.shelf, from: 'condo', hit: [CT + 8, 250, CT + 108, 340] },
+  condo: { x: CT + 60, y: CAT_TREE.condo, hit: [CT + 8, 250, CT + 172, 476] },
+  sill: { x: CT + 200, y: 262, hit: [CT + 150, 140, CT + 250, 280] },
+  vanity: { x: CT + 322, y: VANITY_Y, hit: [CT + 254, 320, CT + 392, 476] },
+};
+export const NAME_SIGN = { x: CT + 200, y: 60, span: 268 };
 
 /**
  * Kids' bath: a clawfoot tub stands under the window, its feet on the floor at `foot`. Bubble baths are drawn
@@ -255,6 +277,14 @@ const SURFACES = {
     // The paper rack's dowels (kept between its wall plates).
     ...RACK.rows.map((r) => ({ x: [RACK.x - 32, RACK.x + 32], y: [RACK.y + r - DOWEL_TOP, RACK.y + r - DOWEL_TOP] })),
   ],
+  catroom: [
+    { x: [CT + 26, CT + 98], y: [CAT_TREE.condo, CAT_TREE.condo] }, // top of the cat tree's condo
+    { x: [CT + 24, CT + 86], y: [CAT_TREE.shelf, CAT_TREE.shelf] }, // cat tree shelf
+    { x: [CT + 96, CT + 144], y: [CAT_TREE.cradle, CAT_TREE.cradle] }, // in the cradle on top
+    { x: [CT + 178, CT + 222], y: [262, 262] }, // window sill
+    { x: [CT + 268, CT + 296], y: [VANITY_Y, VANITY_Y] }, // vanity, beside the cat's grooming spot
+    { x: [CT + 24, CT + 376], y: [492, 608] }, // floor
+  ],
   study: [
     { x: [ST + 142, ST + 312], y: [DESK_Y, DESK_Y] }, // desk, right of the lamp
     { x: [ST + 30, ST + 88], y: [212, 212] }, // upper wall shelf
@@ -281,9 +311,9 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], kidsbath: [0, 0, 0, 1, 2, 3, 3, 5], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], catroom: [0, 1, 3, 4, 5, 5, 5], kidsbath: [0, 0, 0, 1, 2, 3, 3, 5], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
-const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
+const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1], catfurniture: [5] };
 const SURFACE_CATS = {
   kitchen: new Set(['teatime', 'pantry', 'treats', 'plants', 'figures']),
   dining: new Set(['settings', 'centerpieces', 'feast', 'figures']),
@@ -296,6 +326,7 @@ const SURFACE_CATS = {
   kidsroom: new Set(['plushies', 'figures']),
   craftroom: new Set(['crafts', 'figures']),
   study: new Set(['desktop', 'figures']),
+  catroom: new Set(['catfurniture', 'cattoys', 'figures']),
   kidsbath: new Set(['bathtoys', 'figures']),
   porch: new Set(['bushes', 'yard']),
   backyard: new Set(['snowplay']),
@@ -496,6 +527,7 @@ const FLOOR = {
   landing: { x: [LD + 176, LD + 376], y: [496, 608] },
   kidsroom: { x: [KR + 24, KR + 376], y: [492, 608] },
   craftroom: { x: [CR + 24, CR + 376], y: [536, 608] },
+  catroom: { x: [CT + 24, CT + 376], y: [492, 608] },
   attic: { x: [AT + 24, AT + 376], y: [564, 608] },
 };
 const SHELF = { x: [M + 60, M + 340], y: [289, 289] };
@@ -790,6 +822,13 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <rect x="312" y="100" width="64" height="140" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M344 100V240M312 170H376" stroke="#efe3cc" stroke-width="4"/>
 <rect x="304" y="240" width="80" height="8" rx="2" fill="#e6d7bd"/>
 </g>
+<g transform="translate(${CT} 0)">
+<clipPath id="catroom-win-clip"><path d="${catArch}"/></clipPath>
+<g clip-path="url(#catroom-win-clip)"><rect x="168" y="150" width="64" height="112" fill="url(#sky-g)"/>${starDots([[178, 176], [220, 170], [196, 196], [224, 214], [176, 222]])}
+<circle cx="212" cy="186" r="6" fill="#fdf3c8"/>${flakes(168, 64, 146, 8)}<path d="M168 244Q186 234 202 240T232 236V262H168Z" fill="#eef4fb"/></g>
+<path d="${catArch}" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 150V262M168 210H232" stroke="#efe3cc" stroke-width="4"/>
+<rect x="160" y="262" width="80" height="8" rx="2" fill="#e6d7bd"/>
+</g>
 <g transform="translate(${KB} 0)">
 <clipPath id="bath-win-clip"><rect x="164" y="92" width="72" height="104"/></clipPath>
 <g clip-path="url(#bath-win-clip)"><rect x="164" y="92" width="72" height="104" fill="url(#sky-g)"/>${starDots([[176, 108], [224, 104], [198, 124], [228, 146], [172, 150]])}
@@ -802,6 +841,7 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 const diningArch = 'M150 252 V116 A50 50 0 0 1 250 116 V252Z';
 const nookArch = 'M162 228 V124 A38 38 0 0 1 238 124 V228Z';
 const craftArch = 'M160 222 V140 A40 40 0 0 1 240 140 V222Z';
+const catArch = 'M168 262 V182 A32 32 0 0 1 232 182 V262Z';
 
 function dining(wood) {
   const dark = tone(wood, 0.7);
@@ -1182,6 +1222,107 @@ function study() {
 <g transform="translate(${ST} 0)"><g id="art-study-wall">${clock}${shelf(212)}${shelf(292)}<g transform="translate(${CORKBOARD.x - ST} ${CORKBOARD.y})">${CORK_ART}</g></g>
 <g id="art-study-desk">${desk}</g><g id="art-study-chair" transform="translate(${OFFICE_CHAIR.x - ST} ${OFFICE_CHAIR.y})">${OFFICE_CHAIR_ART}</g></g>`;
 }
+
+// ---------- cat room ----------
+
+const SISAL = '#d9bf8c';
+const HEART_PATH = 'M0 3.6C-4.8 .2 -7.4 -2.2 -7.4 -4.8C-7.4 -7.1 -5.6 -8.6 -3.7 -8.6C-2.2 -8.6 -.8 -7.8 0 -6.6C.8 -7.8 2.2 -8.6 3.7 -8.6C5.6 -8.6 7.4 -7.1 7.4 -4.8C7.4 -2.2 4.8 .2 0 3.6Z';
+
+/** A sisal-wrapped scratching post centred on x, from `top` down to `bottom`. */
+const sisalPost = (x, top, bottom, w = 16) => `<rect x="${x - w / 2}" y="${top}" width="${w}" height="${bottom - top}" fill="${SISAL}"/>
+<path d="${Array.from({ length: Math.floor((bottom - top) / 5) }, (_, i) => `M${x - w / 2} ${top + 4 + i * 5}l${w} -3`).join('')}" stroke="#b39760" stroke-width="1.1"/>
+<rect x="${x + w / 2 - 4}" y="${top}" width="4" height="${bottom - top}" fill="#000" opacity=".12"/>`;
+
+const pawPrint = (x, y, deg, fill) =>
+  `<g transform="translate(${x} ${y}) rotate(${deg})" fill="${fill}"><ellipse cy="3" rx="5" ry="4.2"/><circle cx="-5.4" cy="-3" r="2"/><circle cx="-1.9" cy="-5.8" r="2"/><circle cx="1.9" cy="-5.8" r="2"/><circle cx="5.4" cy="-3" r="2"/></g>`;
+
+/** A fluffy pom-pom toy. */
+const pompom = (x, y, c) => `<circle cx="${x}" cy="${y}" r="7" fill="${c}"/>${Array.from({ length: 6 }, (_, i) => {
+  const t = (i * Math.PI) / 3;
+  return `<circle cx="${r1(x + 6 * Math.cos(t))}" cy="${r1(y + 6 * Math.sin(t))}" r="2.6" fill="${c}"/>`;
+}).join('')}<circle cx="${x - 2}" cy="${y - 2}" r="2.2" fill="#fff" opacity=".45"/>`;
+
+/** The cat room's furniture in its paint color: the carpeted cat tree and the grooming vanity with its bulb-lit mirror. */
+function catRoom(wood) {
+  const carpet = tone(wood, 1.14);
+  const side = tone(wood, 0.82);
+  const dark = tone(wood, 0.62);
+  const { condo, shelf, cradle } = CAT_TREE;
+  const platform = (x0, x1, y) => `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="10" rx="4" fill="${carpet}" stroke="${side}" stroke-width="1"/>
+<rect x="${x0 + 3}" y="${y + 7}" width="${x1 - x0 - 6}" height="3" rx="1.5" fill="${side}"/><path d="M${x0 + 6} ${y + 2.6}H${x1 - 6}" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>`;
+  const tree = `<ellipse cx="88" cy="472" rx="82" ry="5" fill="#000" opacity=".25"/>
+${sisalPost(130, cradle + 24, 460)}${sisalPost(56, shelf + 8, condo + 4)}
+<rect x="20" y="${condo + 6}" width="84" height="${458 - condo - 6}" rx="3" fill="${wood}" stroke="${dark}" stroke-width="1"/><rect x="92" y="${condo + 6}" width="12" height="${458 - condo - 6}" fill="#000" opacity=".1"/>
+<ellipse cx="60" cy="430" rx="19" ry="22" fill="#2e2233"/><path d="M41 430A19 22 0 0 1 79 430" fill="none" stroke="${side}" stroke-width="3"/>
+<rect x="12" y="456" width="154" height="16" rx="4" fill="${carpet}" stroke="${side}" stroke-width="1"/><rect x="15" y="467" width="148" height="4" rx="2" fill="${side}"/>
+${platform(14, 110, condo)}${platform(10, 100, shelf)}
+<path d="M74 ${cradle}Q74 ${cradle + 32} 120 ${cradle + 32}Q166 ${cradle + 32} 166 ${cradle}Z" fill="${wood}" stroke="${dark}" stroke-width="1"/>
+<path d="M82 ${cradle + 10}Q120 ${cradle + 34} 158 ${cradle + 10}" stroke="#fff" stroke-opacity=".18" stroke-width="2" fill="none"/>
+<ellipse cx="120" cy="${cradle}" rx="46" ry="7" fill="${carpet}" stroke="${side}" stroke-width="1"/><ellipse cx="120" cy="${cradle + 0.6}" rx="38" ry="4.4" fill="${tone(carpet, 0.9)}"/>
+<g class="dangle"><path d="M20 ${shelf + 9}V${shelf + 44}" stroke="#f4efe6" stroke-width="1.2"/>${pompom(20, shelf + 51, '#ff6fa8')}</g>`;
+  const v = VANITY_Y;
+  const legs = [270, 366].map((x) => `<path d="M${x} ${v + 30}L${x + 1.5} 468H${x + 8.5}L${x + 10} ${v + 30}Z" fill="${side}" stroke="${dark}" stroke-width=".8"/>`).join('');
+  // A cup of grooming tools: a bristle brush and a comb.
+  const tools = `<g transform="rotate(-12 368 ${v - 16})"><rect x="366" y="${v - 46}" width="4.4" height="32" rx="2.2" fill="#c06a35"/><rect x="361" y="${v - 58}" width="14.4" height="14" rx="5" fill="#ff6fa8"/>
+<path d="M363.4 ${v - 58}v-3M366.4 ${v - 58}v-3M369.4 ${v - 58}v-3M372.4 ${v - 58}v-3" stroke="#fff3e2" stroke-width="1.2"/></g>
+<g transform="rotate(10 374 ${v - 16})"><rect x="372" y="${v - 46}" width="6" height="30" rx="1.4" fill="#e8b931"/><path d="${Array.from({ length: 7 }, (_, i) => `M372 ${v - 43 + i * 4}h-4`).join('')}" stroke="#e8b931" stroke-width="1.2"/></g>
+<path d="M360 ${v}L362 ${v - 18}H380L382 ${v}Z" fill="#8fd6f5" stroke="#5aa9c9" stroke-width=".8"/><path d="M363 ${v - 12}H379" stroke="#fff" stroke-width="1.2" opacity=".6"/>`;
+  const vanity = `<ellipse cx="323" cy="471" rx="68" ry="4" fill="#000" opacity=".25"/>${legs}
+<rect x="264" y="${v + 6}" width="118" height="26" rx="3" fill="${wood}" stroke="${dark}" stroke-width="1"/><rect x="298" y="${v + 11}" width="50" height="16" rx="2" fill="none" stroke="${dark}" stroke-width=".9"/>
+<circle cx="323" cy="${v + 19}" r="2.8" fill="#e8c14e" stroke="#a8841c" stroke-width=".6"/>
+<rect x="258" y="${v}" width="130" height="9" rx="3" fill="${carpet}" stroke="${side}" stroke-width="1"/><rect x="261" y="${v}" width="124" height="2" rx="1" fill="#fff" opacity=".35"/>${tools}`;
+  const { x: mx, y: my, rx, ry } = GROOM_MIRROR;
+  const bulbs = Array.from({ length: 14 }, (_, i) => {
+    const t = (i / 14) * Math.PI * 2 - Math.PI / 2;
+    const bx = r1(mx + (rx + 7) * Math.cos(t));
+    const by = r1(my + (ry + 7) * Math.sin(t));
+    return `<circle cx="${bx}" cy="${by}" r="6" fill="#ffe7a3" class="halo" style="animation-delay:-${((i * 0.35) % 2.4).toFixed(1)}s"/><circle cx="${bx}" cy="${by}" r="3.2" fill="#fff6d8" stroke="#e8d7a8" stroke-width=".8"/>`;
+  }).join('');
+  const mirror = `<ellipse cx="${mx}" cy="${my}" rx="${rx + 12}" ry="${ry + 12}" fill="${wood}" stroke="${dark}" stroke-width="1"/>${bulbs}
+<ellipse cx="${mx}" cy="${my}" rx="${rx}" ry="${ry}" fill="url(#mirror-g)" stroke="${dark}" stroke-width="1.2"/>
+<path d="M${mx - 26} ${my - 14}L${mx + 4} ${my - 44}M${mx - 30} ${my + 6}L${mx - 12} ${my - 12}M${mx + 8} ${my + 40}L${mx + 26} ${my + 22}" stroke="#fff" stroke-width="3.4" opacity=".35" stroke-linecap="round"/>
+<path d="${HEART_PATH}" transform="translate(${mx} ${my - ry - 9}) scale(1.2)" fill="#ff6fa8" stroke="#fff" stroke-width=".8"/>`;
+  // Paw prints trot up the wall to the window.
+  const paws = [[198, 440, -8], [220, 404, 12], [196, 368, -8], [218, 332, 12], [196, 296, -8]].map(([x, y, d]) => pawPrint(x, y, d, '#fff')).join('');
+  return `<ellipse cx="${CT + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${CT} 0)"><g id="art-catroom-wall"><g opacity=".16">${paws}</g>${mirror}</g>
+<g id="art-catroom-tree">${tree}</g><g id="art-catroom-vanity">${vanity}</g></g>`;
+}
+
+const TAG_COLORS = ['#ff8fb8', '#8fd6c0', '#ffd36e', '#b9a3e3', '#8fc4f5', '#ffb38a'];
+const TAG_STEP = 38;
+const escapeXml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** The cat's name spelled out in felt cat-face tags strung across the cat room wall (world coordinates). */
+export function nameSignMarkup(name, max) {
+  const { x, y, span } = NAME_SIGN;
+  const sag = 14;
+  const x0 = x - span / 2;
+  const x1 = x + span / 2;
+  const letters = [...name.toLocaleUpperCase()].slice(0, max);
+  const tags = letters
+    .map((ch, i) => {
+      if (!ch.trim()) return ''; // a space leaves a gap
+      const tx = r1(x + (i - (letters.length - 1) / 2) * TAG_STEP);
+      const t = (tx - x0) / span;
+      const ty = r1(y + 4 * sag * t * (1 - t));
+      const c = TAG_COLORS[i % TAG_COLORS.length];
+      const e = shade(c, -0.25);
+      return `<g transform="translate(${tx} ${ty})"><g class="name-tag" style="animation-delay:-${(i * 0.45).toFixed(2)}s">
+<rect x="-2.4" y="-3" width="4.8" height="9" rx="1" fill="#c9a46a"/>
+<path d="M-13.6 13L-12 -1L-3.6 7.4ZM13.6 13L12 -1L3.6 7.4Z" fill="${c}" stroke="${e}" stroke-width="1" stroke-linejoin="round"/><path d="M-11.4 9.6L-10.8 2.6L-6.4 7ZM11.4 9.6L10.8 2.6L6.4 7Z" fill="#fff" opacity=".55"/>
+<circle cy="22" r="15" fill="${c}" stroke="${e}" stroke-width="1"/><circle cy="22" r="12" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="2 2" opacity=".85"/>
+<circle cx="-9.4" cy="28" r="2.2" fill="#ff5d8f" opacity=".3"/><circle cx="9.4" cy="28" r="2.2" fill="#ff5d8f" opacity=".3"/>
+<text y="28.4" text-anchor="middle" font-family="ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', Arial, sans-serif" font-size="17" font-weight="900" fill="#4a2c3a">${escapeXml(ch)}</text></g></g>`;
+    })
+    .join('');
+  const end = (ex, s) => `<circle cx="${ex}" cy="${y}" r="3.2" fill="#c9a227"/><path d="${HEART_PATH}" transform="translate(${ex + s * 2} ${y + 12}) scale(.8)" fill="#ff5d8f" stroke="#fff" stroke-width=".8"/>
+<path d="M${ex} ${y}V${y + 6}" stroke="#e9dcc6" stroke-width="1.2"/>`;
+  return `<path d="M${x0} ${y}Q${x} ${y + 2 * sag} ${x1} ${y}" stroke="#e9dcc6" stroke-width="1.4" fill="none"/>${end(x0, 1)}${end(x1, -1)}${tags}`;
+}
+
+/** Tapping the vanity mirror opens the grooming corner. */
+const SALON_SPOT = `<rect class="spot" data-salon="" role="button" tabindex="0" aria-label="Groom the cat at the mirror" x="${CT + GROOM_MIRROR.x - 58}" y="${GROOM_MIRROR.y - 70}" width="116" height="140" fill="transparent"/>`;
 
 // ---------- kids' bath ----------
 
@@ -1657,7 +1798,7 @@ function exitsMarkup() {
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
 /** Furniture artwork per scene, drawn in the furniture color the room styling picks (into `art-<scene>`). */
-export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, landing, bedroom, closet, booknook: bookNook, attic };
+export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, landing, bedroom, closet, booknook: bookNook, catroom: catRoom, attic };
 
 /**
  * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too; scenes with
@@ -1686,10 +1827,10 @@ ${ITEM_DEFS}
 </defs>
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}${kidsBath()}<g id="art-attic"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}<g id="art-catroom"></g><g id="room-catname"></g>${kidsBath()}<g id="art-attic"></g>
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g>
 <g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g><g id="art-backyard-snow">${backyardSnow()}</g>
-<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
+<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}${SALON_SPOT}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;
 }

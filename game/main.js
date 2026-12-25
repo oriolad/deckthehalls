@@ -1,8 +1,10 @@
-import { CAT_NAME, createCat } from './cat.js';
+import { createCat } from './cat.js';
 import { CATEGORIES, ITEMS } from './catalog.js';
+import { NAME_MAX, nameOf, normalizeCat } from './catlook.js';
 import { COLORS, MULTI, RAINBOW, pathOf } from './items.js';
-import { MAP_ASPECT, labelSpot, mapMarkup } from './map.js';
+import { MAP_ASPECT, mapLabels, mapMarkup } from './map.js';
 import { ROOM_PART, ROOM_PARTS, artMarkup, backyardMarkup, chandeliersMarkup, floorMarkup, furnitureMarkup, normalizeRoom, optionOf, optionPreview, partIcon, porchMarkup, rugsMarkup, wallMarkup, windowsMarkup } from './room.js';
+import { createSalon } from './salon.js';
 import { deleteGame, listGames, newGameId, randomName, readGame, writeGame } from './saves.js';
 import {
   BED_DROP,
@@ -24,6 +26,7 @@ import {
   constrain,
   garlandPoints,
   isOnFloor,
+  nameSignMarkup,
   onRackDowel,
   randomSpot,
   sceneAt,
@@ -34,7 +37,7 @@ const PER_BOX = 3;
 const PAN_MS = 750;
 const DOOR_SLIDE = 80; // how far the view drifts while fading through the front door
 const SWIPE_PX = 60;
-const TAPPABLE = 'button, [data-room]'; // buttons and the rooms drawn on the house map
+const TAPPABLE = 'button, [data-room], [data-salon]'; // buttons, the rooms drawn on the house map and the cat room's mirror
 const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
 const PET_STROKE = 24; // px a finger strokes the cat for each heart
 const FULL_MS = 2 * 60 * 1000; // after dinner the cat won't eat again for a while
@@ -43,19 +46,21 @@ const IDS = Object.fromEntries(CATEGORIES.map((c) => [c.id, Object.keys(ITEMS).f
 const SCENE = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 const TOTAL = Object.keys(ITEMS).length;
 // Vertical grab offset when an item is pulled out of the tray, so the finger holds its middle.
-const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, bathtoys: -20, snowplay: -24 };
+const GRAB_OY = { presents: -25, figures: -25, stockings: 30, teatime: -18, pantry: -18, treats: -18, plants: -18, settings: -8, centerpieces: -20, feast: -14, photoprops: -40, vanity: -18, bathextras: -25, pajamas: 56, pillows: -14, bedtime: -14, wardrobe: 56, accessories: -14, closetdecor: -18, books: -20, shelfdecor: -18, bushes: -30, yard: -50, plushies: -22, crafts: -20, craftline: 32, desktop: -20, bathtoys: -20, snowplay: -24, catfurniture: -24, cattoys: -12 };
 // Furniture that has moved down since a save was made: what stood on it (x, y: where it used to be) moves
 // down with it. Layout 2 lowered the dining table, layout 3 the bedroom's bed and nightstands.
 // Layout 4 put the upstairs landing where the bedroom was: older saves move the bedroom's items over with it.
 // Layout 5 put the book nook where the front door's empty margin was: the front door's items move over too.
 // Layout 6 put the kids' room, wrapping room and study upstairs where the front door and attic were, and layout 7
-// the kids' bath after them: those two scenes' items move along with them.
-const LAYOUT = 7;
+// the kids' bath after them: those two scenes' items move along with them. Layout 8 put the cat room where the
+// kids' bath began: the kids' bath and every scene after it (front door, attic, snowman yard) moved one along.
+const LAYOUT = 8;
 const OLD_BEDROOM_X = 2800;
 const OLD_PORCH_X = 4400;
 const LAYOUT5_X = { porch: 4800, attic: 5600 };
 const LAYOUT6_X = { porch: 6000, attic: 6800 };
-const LAYOUT7_X = { porch: SCENE.porch.x, attic: SCENE.attic.x };
+const LAYOUT7_X = { porch: 6400, attic: 7200 };
+const LAYOUT7_KIDSBATH_X = 5600;
 /** An item placed in the front door or attic scene when they stood at `from`, moved along with its scene to `to`. */
 function outerMoved(it, from, to) {
   const id = it.x >= from.attic ? 'attic' : it.x >= from.porch ? 'porch' : null;
@@ -90,6 +95,7 @@ const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
 const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf, the paper rack or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
+const CATROOM_HINT = 'Tap to add · drag onto the cat tree, the vanity or the floor';
 const KIDSBATH_HINT = 'Tap to add · drag onto the tub, the sink, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
@@ -158,6 +164,9 @@ const HINTS = {
   corkboard: 'Tap to pin it up on the corkboard',
   chaircovers: 'Tap a cover to dress up the desk chair',
   'study.figures': STUDY_HINT,
+  catfurniture: 'Tap to add · drag it anywhere on the floor',
+  cattoys: CATROOM_HINT,
+  'catroom.figures': CATROOM_HINT,
   bubblebath: 'Tap a bubble bath to fill the tub',
   bathtoys: KIDSBATH_HINT,
   bathtowels: 'Tap a towel to hang it on the peg',
@@ -215,7 +224,7 @@ const catBar = $('#cat-bar');
 const state = load(null);
 let gameId = null; // the open saved game; nothing is saved until one is picked from the start menu
 const ui = {
-  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', kidsbath: 'bubblebath', porch: 'doordecor', backyard: 'snowhats', attic: 'figures' },
+  tabs: { tree: 'ornaments', mantel: 'stockings', stairs: 'runners', kitchen: 'teatime', dining: 'tablecloths', photo: 'backdrops', powder: 'mirrortrims', landing: 'figures', bedroom: 'bedding', closet: 'outfits', booknook: 'books', kidsroom: 'plushies', craftroom: 'paperrolls', study: 'desktop', catroom: 'catfurniture', kidsbath: 'bubblebath', porch: 'doordecor', backyard: 'snowhats', attic: 'figures' },
   selected: null,
   drag: null,
   pending: null,
@@ -233,7 +242,7 @@ const ui = {
 /** Game state from a save, or a fresh game when the save is missing or unusable. */
 function load(saved) {
   const name = typeof saved?.name === 'string' ? saved.name : '';
-  const fresh = { name, unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT, cat: { hearts: 0, fedAt: 0 } };
+  const fresh = { name, unlocked: [], items: [], nextUid: 1, tips: {}, scene: 'tree', room: normalizeRoom(), layout: LAYOUT, cat: normalizeCat() };
   if (!saved || !Array.isArray(saved.items) || !Array.isArray(saved.unlocked)) return fresh;
   const layout = saved.layout ?? 1;
   return {
@@ -246,6 +255,7 @@ function load(saved) {
       .map((it) => (layout < 5 && it.x >= OLD_PORCH_X ? { ...it, x: it.x + LAYOUT5_X.porch - OLD_PORCH_X } : it))
       .map((it) => (layout < 6 ? outerMoved(it, LAYOUT5_X, LAYOUT6_X) : it))
       .map((it) => (layout < 7 ? outerMoved(it, LAYOUT6_X, LAYOUT7_X) : it))
+      .map((it) => (layout < 8 && it.x >= LAYOUT7_KIDSBATH_X ? { ...it, x: it.x + VIEW_W } : it))
       .map((it) => {
         const cat = ITEMS[it.type].cat;
         if (CAT[cat].kind === 'garland') return it;
@@ -256,7 +266,7 @@ function load(saved) {
     scene: SCENE[saved.scene] ? saved.scene : 'tree',
     room: normalizeRoom(saved.room),
     layout: LAYOUT,
-    cat: { hearts: saved.cat?.hearts ?? 0, fedAt: saved.cat?.fedAt ?? 0 },
+    cat: normalizeCat(saved.cat),
   };
 }
 
@@ -386,7 +396,11 @@ function panTo(sceneId) {
     if (t < 1) return requestAnimationFrame(step);
     svg.style.opacity = '';
     ui.panning = false;
-    if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
+    if (sceneId === 'catroom' && !state.tips.catroom) {
+      state.tips.catroom = true;
+      save();
+      toast(`${nameOf(state.cat)}'s room! Tap the cat tree, or the mirror to groom`);
+    } else if (!sceneCats().some((c) => IDS[c.id].some(isUnlocked))) {
       toast(`Your ${SCENE[sceneId].name.toLowerCase()} decorations are boxed up. Tap a box to unpack!`);
     }
   };
@@ -430,10 +444,11 @@ prevBtn.addEventListener('tap', () => panBy(-1));
 nextBtn.addEventListener('tap', () => panBy(1));
 upBtn.addEventListener('tap', () => panTo(floorLinks().up));
 downBtn.addEventListener('tap', () => panTo(floorLinks().down));
-// Doorways in the scenes lead to other rooms.
+// Doorways in the scenes lead to other rooms; the cat room's mirror opens the grooming corner.
 svg.addEventListener('tap', (e) => {
   const exit = e.target.closest('.exit');
   if (exit) panTo(exit.dataset.room);
+  else if (e.target.closest('[data-salon]')) openSalon();
 });
 
 // ---------- scene ----------
@@ -881,8 +896,11 @@ function endPointer(e) {
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (e.type === 'pointerup' && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) panBy(dx < 0 ? 1 : -1);
-    // A tap on the room calls the cat over (unless it went through a doorway).
-    else if (e.type === 'pointerup' && !ui.panning && Math.hypot(dx, dy) < TAP_SLOP) kitty.comeTo(toSvgPoint(e).x);
+    // A tap on the room calls the cat over, or up onto its cat tree (unless it went through a doorway or to the mirror).
+    else if (e.type === 'pointerup' && !ui.panning && !salon.open && Math.hypot(dx, dy) < TAP_SLOP) {
+      const p = toSvgPoint(e);
+      kitty.comeTo(p.x, p.y);
+    }
   }
   const d = ui.drag;
   if (!d || d.pid !== e.pointerId) return;
@@ -901,32 +919,74 @@ window.addEventListener('pointercancel', endPointer);
 
 // ---------- the cat ----------
 
+function addHeart() {
+  state.cat.hearts++;
+  renderHearts(true);
+  save();
+}
+
 const kitty = createCat($('#l-cat'), {
-  onHeart() {
-    state.cat.hearts++;
-    renderHearts(true);
-    save();
-  },
+  look: state.cat,
+  onHeart: addHeart,
   onAte(kind) {
     if (kind === 'food') {
       state.cat.fedAt = Date.now();
-      toast(`${CAT_NAME} cleaned the bowl. Yum!`);
+      toast(`${nameOf(state.cat)} cleaned the bowl. Yum!`);
     }
+  },
+  onPlayed() {
+    toast(`${nameOf(state.cat)} loves the yarn!`);
   },
 });
 
+const salon = createSalon($('#salon'), {
+  getCat: () => state.cat,
+  swatches,
+  scrollable: mouseScrollable,
+  onLook() {
+    kitty.setLook(state.cat);
+    save();
+  },
+  onName() {
+    renderCatName();
+    renderHearts(false);
+    save();
+  },
+  onStroke: addHeart,
+});
+
+/** The grooming corner: the cat hops up on the vanity while you pick what to do. */
+function openSalon(tab) {
+  if (ui.panning || ui.drag) return;
+  if (ui.selected) select(null);
+  kitty.groom();
+  salon.show(tab);
+}
+
+$('#salon-x').addEventListener('tap', () => salon.hide());
+
+/** The cat's name, strung across the cat room wall. */
+function renderCatName() {
+  $('#room-catname').innerHTML = nameSignMarkup(nameOf(state.cat), NAME_MAX);
+}
+
 function renderHearts(bump) {
   heartsEl.textContent = `♥ ${state.cat.hearts}`;
-  heartsEl.setAttribute('aria-label', `${state.cat.hearts} heart${state.cat.hearts === 1 ? '' : 's'} from ${CAT_NAME}`);
+  heartsEl.setAttribute('aria-label', `${state.cat.hearts} heart${state.cat.hearts === 1 ? '' : 's'} from ${nameOf(state.cat)}`);
   if (!bump) return;
   heartsEl.classList.remove('bump');
   void heartsEl.offsetWidth; // restart the bump animation
   heartsEl.classList.add('bump');
 }
 
-// Treats and food are kept in the kitchen.
+// Treats and food are kept in the kitchen; the yarn and grooming things in the cat room.
 function renderCatBar() {
-  catBar.hidden = state.scene !== 'kitchen';
+  let any = false;
+  for (const b of catBar.children) {
+    b.hidden = b.dataset.scene !== state.scene;
+    any ||= !b.hidden;
+  }
+  catBar.hidden = !any;
 }
 
 function petCat() {
@@ -934,16 +994,20 @@ function petCat() {
   if (state.tips.cat) return;
   state.tips.cat = true;
   save();
-  toast(`${CAT_NAME} loves pets! ${state.scene === 'kitchen' ? 'Try a treat or some food too' : 'Treats and food are in the kitchen'}`);
+  toast(`${nameOf(state.cat)} loves pets! ${state.scene === 'kitchen' ? 'Try a treat or some food too' : 'Treats and food are in the kitchen'}`);
 }
 
 $('#cat-treat').addEventListener('tap', () => {
-  if (!kitty.giveTreat()) toast(`${CAT_NAME} is still munching…`);
+  if (!kitty.giveTreat()) toast(`${nameOf(state.cat)} is still munching…`);
 });
 $('#cat-food').addEventListener('tap', () => {
-  if (Date.now() - state.cat.fedAt < FULL_MS) toast(`${CAT_NAME} is full! Maybe just a treat?`);
-  else if (!kitty.serveFood()) toast(`${CAT_NAME} is still munching…`);
+  if (Date.now() - state.cat.fedAt < FULL_MS) toast(`${nameOf(state.cat)} is full! Maybe just a treat?`);
+  else if (!kitty.serveFood()) toast(`${nameOf(state.cat)} is still munching…`);
 });
+$('#cat-play').addEventListener('tap', () => {
+  if (!kitty.tossYarn()) toast(`${nameOf(state.cat)} is still munching…`);
+});
+$('#cat-groom').addEventListener('tap', () => openSalon());
 
 // ---------- unboxing ----------
 
@@ -1036,15 +1100,12 @@ function openMap() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
   const items = state.items.map((it) => ({ ...it, y: it.y - liftOf(it), scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
-  const labels = SCENES.map((s) => {
-    const { left, top } = labelSpot(s.id);
-    const here = s.id === state.scene;
-    const n = items.filter((it) => it.scene === s.id).length;
-    const count = n ? `<small aria-label="${n} decoration${n === 1 ? '' : 's'}">${n}</small>` : '';
-    return `<button class="map-label${here ? ' on' : ''}" data-room="${s.id}"${here ? ' aria-current="location"' : ''} style="left:${left}%;top:${top}%">${s.name}${count}</button>`;
-  }).join('');
-  mapView.innerHTML = mapMarkup(state.room, items, itemInner, state.scene) + labels;
+  const counts = {};
+  for (const it of items) counts[it.scene] = (counts[it.scene] ?? 0) + 1;
+  mapView.innerHTML = `<div class="map-house">${mapMarkup(state.room, items, itemInner, state.scene)}${mapLabels(state.scene, counts)}</div>`;
   mapModal.hidden = false;
+  // The house is wider than a phone: start with the room you're in in the middle.
+  mapView.scrollLeft = mapView.querySelector('.map-label.on').offsetLeft - mapView.clientWidth / 2;
 }
 
 function closeMap() {
@@ -1213,6 +1274,8 @@ function enterGame(id, saved) {
   renderNav();
   renderHearts(false);
   renderCatBar();
+  renderCatName();
+  kitty.setLook(state.cat);
   kitty.enter(state.scene);
 }
 
@@ -1328,12 +1391,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
-    if (!mapModal.hidden) closeMap();
+    if (salon.open) salon.hide();
+    else if (!mapModal.hidden) closeMap();
     else if (!photoModal.hidden) closePhoto();
     else if (!modal.hidden) closeUnbox();
     else if (ui.roomOpen) setRoomOpen(false);
     else if (ui.selected) select(null);
-  } else if (!modal.hidden || !photoModal.hidden || !mapModal.hidden) {
+  } else if (!modal.hidden || !photoModal.hidden || !mapModal.hidden || salon.open) {
     return;
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     panBy(e.key === 'ArrowLeft' ? -1 : 1);
@@ -1343,6 +1407,9 @@ window.addEventListener('keydown', (e) => {
   } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.exit')) {
     e.preventDefault();
     panTo(e.target.closest('.exit').dataset.room);
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-salon]')) {
+    e.preventDefault();
+    openSalon();
   }
 });
 
@@ -1363,6 +1430,7 @@ window.addEventListener('pagehide', () => {
     roomTab: ui.roomTab,
     roomMode: ui.roomMode,
     map: !mapModal.hidden,
+    salon: salon.open && salon.tab,
   };
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -1396,6 +1464,7 @@ function resumeSession() {
   } else {
     closeStart(); // the start menu shows on load until a game is picked
     if (s.map) openMap();
+    else if (s.salon && state.scene === 'catroom') openSalon(s.salon);
   }
   return true;
 }
@@ -1409,5 +1478,6 @@ renderPanel();
 renderNav();
 renderHearts(false);
 renderCatBar();
+renderCatName();
 kitty.enter(state.scene);
 if (!resumeSession()) openStart();
