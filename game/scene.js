@@ -16,9 +16,10 @@ const BK = 4000; // x offset of the book nook scene
 const KR = 4400; // x offset of the kids' room scene
 const CR = 4800; // x offset of the wrapping room scene
 const ST = 5200; // x offset of the study scene
-const FD = 6000; // x offset of the front door scene, a scene's width past the house so no room shows beside it
-const AT = 6800; // x offset of the attic scene, a scene's width past the front door for the same reason
-const BY = 7600; // x offset of the snowman yard, a scene's width past the attic for the same reason
+const KB = 5600; // x offset of the kids' bathroom scene
+const FD = 6400; // x offset of the front door scene, a scene's width past the house so no room shows beside it
+const AT = 7200; // x offset of the attic scene, a scene's width past the front door for the same reason
+const BY = 8000; // x offset of the snowman yard, a scene's width past the attic for the same reason
 
 export const SCENES = [
   { id: 'tree', name: 'Tree', x: 0 },
@@ -36,6 +37,7 @@ export const SCENES = [
   { id: 'kidsroom', name: "Kids' Room", x: KR, floor: 1 },
   { id: 'craftroom', name: 'Wrapping Room', x: CR, floor: 1 },
   { id: 'study', name: 'Study', x: ST, floor: 1 },
+  { id: 'kidsbath', name: "Kids' Bath", x: KB, floor: 1 },
   // Outdoors: the walk along the ground floor ends out front. No walls, floor or rug to style here.
   { id: 'porch', name: 'Front Door', x: FD, outdoor: true },
   // Up through the landing's ceiling hatch.
@@ -60,6 +62,7 @@ export const WINDOWS = [
   { scene: 'kidsroom', x0: KR + 214, x1: KR + 290, top: 84, bottom: 212, floor: 468, arch: false },
   { scene: 'craftroom', x0: CR + 160, x1: CR + 240, top: 100, bottom: 222, floor: 390, arch: true },
   { scene: 'study', x0: ST + 312, x1: ST + 376, top: 100, bottom: 240, floor: 468, arch: false },
+  { scene: 'kidsbath', x0: KB + 164, x1: KB + 236, top: 92, bottom: 196, floor: 284, arch: false },
 ];
 /** Where each scene's rug lies. */
 export const RUG_SPOTS = {
@@ -77,6 +80,7 @@ export const RUG_SPOTS = {
   kidsroom: { x: KR + 250, y: 566, s: 0.85 },
   craftroom: { x: CR + 200, y: 578, s: 0.9 },
   study: { x: ST + 200, y: 576, s: 0.9 },
+  kidsbath: { x: KB + 200, y: 566, s: 0.75 },
   attic: { x: AT + 200, y: 584, s: 0.85 },
 };
 
@@ -116,10 +120,16 @@ const TOY_SHELF = { top: 340, cubby: 410 }; // local: top of the shelf unit, top
 
 /**
  * Wrapping room: rolls of paper hang on a wall rack of dowels, drawn around (x, y), the middle of the top dowel;
- * `rows` are each dowel's height from there and `w` their length. Handmade crafts peg on anywhere along the
+ * `rows` are each dowel's height from there, `w` their length and `r` the radius of a roll of paper on one. Small
+ * things stand on the dowels too, or on the rolls when paper is loaded. Handmade crafts peg on anywhere along the
  * string line. The worktable's top runs from `backY` to `frontY` (local coordinates).
  */
-export const RACK = { x: CR + 335, y: 130, rows: [0, 60, 120], w: 112 };
+export const RACK = { x: CR + 335, y: 130, rows: [0, 60, 120], w: 112, r: 13 };
+const DOWEL_TOP = 3; // from the middle of a rack dowel to its top
+/** How far something standing on a rack dowel rises to sit on the roll of paper loaded there. */
+export const ROLL_RISE = RACK.r - DOWEL_TOP;
+/** Whether a standing spot (world coordinates) is on one of the paper rack's dowels. */
+export const onRackDowel = (x, y) => Math.abs(x - RACK.x) <= RACK.w / 2 && RACK.rows.some((r) => y === RACK.y + r - DOWEL_TOP);
 export const CRAFT_LINE = { x: [CR + 44, CR + 240], y: 66 }; // pegs stop short of the rack, so crafts hang clear of it
 const CRAFT_TABLE = { backY: 392, frontY: 424, backL: 98, backR: 302, frontL: 82, frontR: 318, foot: 522 };
 
@@ -130,6 +140,16 @@ const CRAFT_TABLE = { backY: 392, frontY: 424, backL: 98, backR: 302, frontL: 82
 export const CORKBOARD = { x: ST + 200, y: 250, w: 160, h: 112 };
 export const OFFICE_CHAIR = { x: ST + 200, y: 404 };
 const DESK_Y = 376; // top of the study desk
+
+/**
+ * Kids' bath: a clawfoot tub stands under the window, its feet on the floor at `foot`. Bubble baths are drawn
+ * around (x, y), the middle of the rim's top edge, and pile their foam above it; hooded towels hang from the
+ * middle peg of the rail at TOWEL_PEG, right of the window (the last room upstairs has no nav button there). The
+ * wall shelf on the left sits low enough to clear the nav button (BATH_SHELF is its local top).
+ */
+export const TUB = { x: KB + 200, y: 396, foot: 500 };
+export const TOWEL_PEG = { x: KB + 328, y: 168 };
+const BATH_SHELF = 244;
 
 /**
  * Snowman yard: a fence runs along the back of the lawn, its foot on `ground`. The snowman stands in the middle,
@@ -229,6 +249,8 @@ const SURFACES = {
     { x: [CR + 24, CR + 376], y: [536, 608] }, // floor in front of the table
     { x: [CR + 24, CR + 72], y: [492, 608] }, // floor left of the table
     { x: [CR + 328, CR + 376], y: [492, 608] }, // floor right of the table
+    // The paper rack's dowels (kept between its wall plates).
+    ...RACK.rows.map((r) => ({ x: [RACK.x - 32, RACK.x + 32], y: [RACK.y + r - DOWEL_TOP, RACK.y + r - DOWEL_TOP] })),
   ],
   study: [
     { x: [ST + 142, ST + 312], y: [DESK_Y, DESK_Y] }, // desk, right of the lamp
@@ -239,6 +261,14 @@ const SURFACES = {
     { x: [ST + 24, ST + 140], y: [492, 608] }, // floor left of the chair
     { x: [ST + 262, ST + 376], y: [492, 608] }, // floor right of the chair
   ],
+  kidsbath: [
+    { x: [KB + 116, KB + 290], y: [TUB.y, TUB.y] }, // tub rim, clear of the faucet
+    { x: [KB + 34, KB + 92], y: [BATH_SHELF, BATH_SHELF] }, // wall shelf
+    { x: [KB + 176, KB + 224], y: [196, 196] }, // window sill
+    { x: [KB + 24, KB + 376], y: [522, 608] }, // floor in front of the tub
+    { x: [KB + 24, KB + 64], y: [492, 608] }, // floor left of the tub
+    { x: [KB + 336, KB + 376], y: [492, 608] }, // floor right of the tub
+  ],
   attic: [
     { x: [AT + 56, AT + 128], y: [ATTIC.trunk.top, ATTIC.trunk.top] }, // steamer trunk lid
     { x: [AT + 300, AT + 340], y: [ATTIC.boxes[1].top, ATTIC.boxes[1].top] }, // top of the box stack
@@ -248,7 +278,7 @@ const SURFACES = {
   ],
 };
 // Where new items land: mostly the main surface, sometimes the shelves.
-const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
+const RANDOM_SURFACE = { kitchen: [0, 1, 3, 3, 3], dining: [3, 3, 3, 3, 2, 0, 1], photo: [0], powder: [2, 3, 2, 3, 0, 1], landing: [0, 1, 2, 3, 4], bedroom: [2, 2, 2, 0, 1, 3], closet: [3, 3, 0, 1, 2, 4, 5, 6], booknook: [0, 1, 2, 3, 4, 5, 6, 7, 8], kidsroom: [0, 1, 1, 3, 4, 5, 5], craftroom: [0, 0, 0, 1, 2, 3], study: [0, 0, 0, 1, 2, 3, 5, 6], kidsbath: [0, 0, 0, 1, 2, 3, 3], porch: [1, 1, 1, 0], backyard: [0, 0, 1, 2], attic: [0, 0, 1, 2, 3, 4] };
 // Categories too big for the furniture start on the floor of their scene instead.
 const RANDOM_SURFACE_FOR = { bathextras: [5], bushes: [1] };
 const SURFACE_CATS = {
@@ -263,6 +293,7 @@ const SURFACE_CATS = {
   kidsroom: new Set(['plushies', 'figures']),
   craftroom: new Set(['crafts', 'figures']),
   study: new Set(['desktop', 'figures']),
+  kidsbath: new Set(['bathtoys', 'figures']),
   porch: new Set(['bushes', 'yard']),
   backyard: new Set(['snowplay']),
   attic: new Set(['figures']),
@@ -366,7 +397,7 @@ const CX = 200;
  * Draw order of item layers, back to front. Everything standing on the floor, steps or furniture shares the
  * depth-sorted `floor` layer; photo booth props are held up in front of everything.
  */
-export const LAYER_ORDER = ['backdrops', 'corkboard', 'bedding', 'bunkbedding', 'runners', 'toytrains', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'craftline', 'paperrolls', 'outfits', 'wraps', 'hats', 'snowarms', 'snowbuttons', 'snoweyes', 'snownoses', 'snowscarves', 'snowhats', 'throws', 'chaircovers', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
+export const LAYER_ORDER = ['backdrops', 'corkboard', 'bedding', 'bunkbedding', 'bubblebath', 'runners', 'toytrains', 'fixtures', 'outdoor', 'garlands', 'ornaments', 'toppers', 'wreaths', 'figures', 'stockings', 'mgarlands', 'newel', 'chandelier', 'headboard', 'pajamas', 'wardrobe', 'bathtowels', 'craftline', 'paperrolls', 'outfits', 'wraps', 'hats', 'snowarms', 'snowbuttons', 'snoweyes', 'snownoses', 'snowscarves', 'snowhats', 'throws', 'chaircovers', 'shelftrims', 'studiolights', 'accents', 'floor', 'booth'];
 
 // Drawn back to front; the bottom tier is widest.
 const TIERS = [
@@ -448,6 +479,8 @@ const ZONES = {
   craftline: { x: CRAFT_LINE.x, y: [CRAFT_LINE.y, CRAFT_LINE.y] },
   corkboard: { x: [CORKBOARD.x, CORKBOARD.x], y: [CORKBOARD.y, CORKBOARD.y] },
   chaircovers: { x: [OFFICE_CHAIR.x, OFFICE_CHAIR.x], y: [OFFICE_CHAIR.y, OFFICE_CHAIR.y] },
+  bubblebath: { x: [TUB.x, TUB.x], y: [TUB.y, TUB.y] },
+  bathtowels: { x: [TOWEL_PEG.x, TOWEL_PEG.x], y: [TOWEL_PEG.y, TOWEL_PEG.y] },
   ...Object.fromEntries(Object.entries(SNOWMAN_PARTS).map(([cat, dy]) => [cat, { x: [SNOWMAN.x, SNOWMAN.x], y: [SNOWMAN.y + dy, SNOWMAN.y + dy] }])),
 };
 const BOOTH_START_Y = [150, 420]; // new booth props appear at about head height
@@ -753,6 +786,13 @@ ${flakes(30, 90, 50, 12)}<path d="M30 214 Q60 202 86 210 T120 206 V230 H30Z" fil
 <circle cx="352" cy="128" r="6" fill="#fdf3c8"/>${flakes(312, 64, 96, 8)}<path d="M312 220Q330 210 346 216T376 212V240H312Z" fill="#eef4fb"/><path d="M352 218l5 -12 5 12Z" fill="#1f4f3a"/></g>
 <rect x="312" y="100" width="64" height="140" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M344 100V240M312 170H376" stroke="#efe3cc" stroke-width="4"/>
 <rect x="304" y="240" width="80" height="8" rx="2" fill="#e6d7bd"/>
+</g>
+<g transform="translate(${KB} 0)">
+<clipPath id="bath-win-clip"><rect x="164" y="92" width="72" height="104"/></clipPath>
+<g clip-path="url(#bath-win-clip)"><rect x="164" y="92" width="72" height="104" fill="url(#sky-g)"/>${starDots([[176, 108], [224, 104], [198, 124], [228, 146], [172, 150]])}
+<circle cx="214" cy="118" r="6" fill="#fdf3c8"/>${flakes(164, 72, 88, 9)}<path d="M164 178Q184 168 200 174T236 170V196H164Z" fill="#eef4fb"/></g>
+<rect x="164" y="92" width="72" height="104" fill="none" stroke="#efe3cc" stroke-width="6"/><path d="M200 92V196M164 144H236" stroke="#efe3cc" stroke-width="4"/>
+<rect x="156" y="196" width="88" height="8" rx="2" fill="#e6d7bd"/>
 </g>`;
 }
 
@@ -1140,6 +1180,100 @@ function study() {
 <g id="art-study-desk">${desk}</g><g id="art-study-chair" transform="translate(${OFFICE_CHAIR.x - ST} ${OFFICE_CHAIR.y})">${OFFICE_CHAIR_ART}</g></g>`;
 }
 
+// ---------- kids' bath ----------
+
+/** Mix #rrggbb `hex` toward #rrggbb `to` by `t` (0..1), as #rrggbb. */
+function blend(hex, to, t) {
+  const [a, b] = [hex, to].map((h) => parseInt(h.slice(1), 16));
+  const ch = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+// The bubbles of the foam piled in the tub, [x, y, r] around the middle of the rim, back rows first.
+const FOAM = [
+  { y: -72, r: 13, x: 16, n: 2 },
+  { y: -58, r: 15, x: 42, n: 5 },
+  { y: -42, r: 16, x: 68, n: 7 },
+  { y: -25, r: 15, x: 92, n: 10 },
+  { y: -10, r: 12, x: 106, n: 14 },
+].flatMap(({ y, r, x, n }, row) =>
+  Array.from({ length: n }, (_, i) => {
+    const k = row * 3 + i;
+    return [r1(-x + (2 * x * i) / (n - 1)), y + ((k * 7) % 5) - 2, r + ((k * 3) % 4) * 0.5 - 0.75];
+  }),
+);
+// Fills the gaps between the foam's bubbles.
+const FOAM_BACK = 'M-116 2V-8Q-104 -30 -80 -40Q-60 -58 -30 -64Q0 -70 30 -64Q60 -58 80 -40Q104 -30 116 -8V2Z';
+const SUDS_SHADOW = '#5f8fa8';
+
+/**
+ * Foam piled in the tub, around the middle of its rim (see TUB): every bubble bath draws this same pile, so it
+ * covers the tub's own plain foam. `fills` is a #rrggbb color or a list the bubbles take in turn; each bubble is
+ * outlined and shaded in a cool deeper tone of its fill.
+ */
+export function foamArt(fills) {
+  const fillAt = (i) => (Array.isArray(fills) ? fills[i % fills.length] : fills);
+  const bubbles = FOAM.map(([x, y, r], i) => {
+    const c = fillAt(i);
+    const e = blend(c, SUDS_SHADOW, 0.32);
+    return `<circle cx="${x}" cy="${y}" r="${r + 1}" fill="${e}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>
+<path d="M${r1(x - r * 0.72)} ${r1(y + r * 0.3)}Q${x} ${r1(y + r * 1.02)} ${r1(x + r * 0.72)} ${r1(y + r * 0.3)}" fill="none" stroke="${e}" stroke-width="1.4" opacity=".5"/><circle cx="${r1(x - r * 0.38)}" cy="${r1(y - r * 0.4)}" r="${r1(r * 0.2)}" fill="#fff" opacity=".85"/>`;
+  });
+  return `<path d="${FOAM_BACK}" fill="${blend(fillAt(0), SUDS_SHADOW, 0.2)}"/>${bubbles.join('')}`;
+}
+
+/** The clawfoot tub and its faucet, drawn around the middle of the rim's top edge (see TUB), without its foam. */
+export const TUB_ART = (() => {
+  const enamel = '#6fc3d8';
+  const edge = '#3f8fa6';
+  const brass = '#d8b74a';
+  const brassDark = '#a8841c';
+  const foot = TUB.foot - TUB.y;
+  const claw = (s) => `<g transform="scale(${s} 1)"><path d="M-84 66Q-86 84 -94 96L-84 98Q-76 84 -70 70Z" fill="${brass}" stroke="${brassDark}" stroke-width="1" stroke-linejoin="round"/>
+<ellipse cx="-89" cy="${foot - 4.4}" rx="7" ry="4.4" fill="${brass}" stroke="${brassDark}" stroke-width="1"/><path d="M-94 ${foot - 4.4}h10" stroke="${brassDark}" stroke-width=".8"/></g>`;
+  const riser = 'M-108 2V-58Q-108 -70 -96 -70Q-86 -70 -86 -58V-52';
+  const faucet = `<path d="${riser}" fill="none" stroke="${brassDark}" stroke-width="6.4" stroke-linecap="round"/><path d="${riser}" fill="none" stroke="${brass}" stroke-width="4" stroke-linecap="round"/>
+<path d="M-120 -38H-96" stroke="${brassDark}" stroke-width="4" stroke-linecap="round"/>${[-120, -96].map((x) => `<path d="M${x - 4} -44L${x + 4} -36M${x + 4} -44L${x - 4} -36" stroke="${brass}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${x}" cy="-40" r="2.2" fill="#fff" stroke="${brassDark}" stroke-width=".6"/>`).join('')}
+<path d="M-86 -49q-1.6 3.4 0 5.4q1.6 -2 0 -5.4Z" fill="#8fd6f5"/>`;
+  const stars = [-60, -30, 0, 30, 60].map((x, i) => `<polygon transform="translate(${x} ${i % 2 ? 46 : 38})" points="${starPoints(5, 2.2)}" fill="#fff" opacity=".85"/>`).join('');
+  return `<ellipse cy="${foot}" rx="112" ry="5" fill="#000" opacity=".25"/>${faucet}${claw(1)}${claw(-1)}
+<path d="M-116 4Q-118 56 -88 72Q-60 84 0 84Q60 84 88 72Q118 56 116 4Z" fill="${enamel}" stroke="${edge}" stroke-width="1"/>
+<path d="M-88 72Q-60 84 0 84Q60 84 88 72Q60 78 0 78Q-60 78 -88 72Z" fill="#000" opacity=".12"/><path d="M-104 16Q-104 46 -84 60" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".35"/>${stars}
+<rect x="-122" y="0" width="244" height="10" rx="5" fill="#fbfcfd" stroke="#c3ccd1" stroke-width="1"/><rect x="-118" y="1.4" width="236" height="2.4" rx="1.2" fill="#fff"/>`;
+})();
+
+/** The peg rail towels hang on, drawn around its middle peg (see TOWEL_PEG). */
+export const PEG_RAIL_ART = `<rect x="-58" y="-13" width="116" height="17" rx="3" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><rect x="-58" y="2" width="116" height="3" rx="1.5" fill="#000" opacity=".1"/>
+${[[-38, '#e8495a'], [0, '#5fb3a1'], [38, '#f2c14e']].map(([x, c]) => `<rect x="${x - 2}" y="-6" width="4" height="8" fill="${shade(c, -0.25)}"/><circle cx="${x}" cy="3" r="5" fill="${c}" stroke="${shade(c, -0.3)}" stroke-width=".8"/><circle cx="${x - 1.6}" cy="1.4" r="1.4" fill="#fff" opacity=".7"/>`).join('')}`;
+
+// Bubbles floating up out of the tub: [x, y, r, seconds to rise, delay, sideways drift], around the rim's middle.
+const BATH_BUBBLES = [[-78, -40, 5, 6, 0, -6], [-40, -70, 7, 7.5, 2.4, 8], [6, -84, 4.5, 5.5, 4, -4], [44, -66, 6, 6.8, 1.2, 6], [84, -38, 4, 5.2, 3.3, -8], [-12, -60, 3.4, 4.6, 0.6, 5], [66, -50, 3, 6.2, 5, 4]];
+
+function kidsBath() {
+  const tile = '#f4f8fa';
+  const grout = '#d3dfe6';
+  const band = ['#6fc3d8', '#f2c14e', '#e8495a', '#5fb3a1'];
+  const top = 288; // the tiled wainscot's cap
+  const tiles = `<defs><pattern id="kidsbath-tile" patternUnits="userSpaceOnUse" width="32" height="16" y="${top + 14}"><rect width="32" height="16" fill="${tile}"/><path d="M0 .5H32M.5 0V8M16.5 8V16M0 8.5H32" stroke="${grout}" stroke-width="1"/></pattern></defs>
+<rect y="${top + 14}" width="400" height="${460 - top - 14}" fill="url(#kidsbath-tile)"/>
+${Array.from({ length: 25 }, (_, i) => `<rect x="${i * 16}" y="${top + 2}" width="16" height="12" fill="${band[i % band.length]}" stroke="${grout}" stroke-width="1"/>`).join('')}
+<rect y="${top - 3}" width="400" height="6" rx="1" fill="#fbfcfd"/><rect y="${top + 3}" width="400" height="1.6" fill="#000" opacity=".12"/>`;
+  // Painted tiles: fish blowing bubbles beside the tub, a starfish on the other side.
+  const fish = (x, y, c, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-9 0L-17 -6V6Z" fill="${shade(c, -0.15)}"/><path d="M-10 0Q0 -9 10 0Q0 9 -10 0Z" fill="${c}"/><circle cx="5" cy="-1.4" r="1.3" fill="#2b2522"/>
+<circle cx="15" cy="-5" r="1.6" fill="none" stroke="#8fc6da" stroke-width=".8"/><circle cx="18" cy="-11" r="2.2" fill="none" stroke="#8fc6da" stroke-width=".8"/></g>`;
+  const decals = `${fish(348, 336, '#f08a24', 1.2)}${fish(362, 380, '#6f8fe0', 1)}${fish(340, 424, '#e8495a', 1.1)}
+<polygon transform="translate(40 352) rotate(12)" points="${starPoints(11, 5)}" fill="#f28fb0" stroke="#d0668a" stroke-width="1" stroke-linejoin="round"/><circle cx="40" cy="352" r="1.4" fill="#d0668a"/>
+<path d="M30 410q6 -8 12 0t12 0" stroke="#6fc3d8" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  const y = BATH_SHELF;
+  const shelf = `<path d="M26 ${y + 6}V${y + 22}L42 ${y + 6}Z M98 ${y + 6}V${y + 22}L82 ${y + 6}Z" fill="#e6edf1" stroke="#cfd8de" stroke-width="1" stroke-linejoin="round"/>
+<rect x="18" y="${y}" width="88" height="6" rx="2" fill="#fbfcfd" stroke="#cfd8de" stroke-width="1"/><rect x="22" y="${y + 6}" width="80" height="2.4" fill="#000" opacity=".1"/>`;
+  const floating = BATH_BUBBLES.map(([x, y, r, dur, delay, drift]) => `<g class="bubble" style="animation-duration:${dur}s;animation-delay:-${delay}s;--drift:${drift}px"><circle cx="${x}" cy="${y}" r="${r}" fill="#eaf8ff" fill-opacity=".35" stroke="#9fd3ea" stroke-width=".9"/>
+<path d="M${r1(x - r * 0.55)} ${r1(y - r * 0.1)}A${r1(r * 0.55)} ${r1(r * 0.55)} 0 0 1 ${r1(x - r * 0.05)} ${r1(y - r * 0.55)}" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round"/></g>`).join('');
+  return `<ellipse cx="${KB + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
+<g transform="translate(${KB} 0)"><g id="art-kidsbath-wall">${tiles}${decals}${shelf}<g transform="translate(${TOWEL_PEG.x - KB} ${TOWEL_PEG.y})">${PEG_RAIL_ART}</g></g>
+<g id="art-kidsbath-tub" transform="translate(${TUB.x - KB} ${TUB.y})">${TUB_ART}${foamArt('#fbfdff')}${floating}</g></g>`;
+}
+
 function closet(cream) {
   const creamEdge = tone(cream, 0.86);
   const gold = '#c9a227';
@@ -1516,7 +1650,7 @@ ${ITEM_DEFS}
 </defs>
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}<g id="art-attic"></g>
+<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g>${kidsRoom()}${craftRoom()}${study()}${kidsBath()}<g id="art-attic"></g>
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g>
 <g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g><g id="art-backyard-snow">${backyardSnow()}</g>
 <g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
