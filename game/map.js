@@ -120,10 +120,10 @@ ${diningTable(items.find((it) => it.cat === 'tablecloths'), wood)}`;
   bedroom: (s) => upright(40, cutout(s, 'room', [0, 60, 400, 576], ['art-bedroom', 'l-bedding', 'l-headboard', 'l-pajamas', 'l-accents']), BEDROOM_FOOT),
   attic: (s) => upright(20, cutout(s, 'gable', [0, 60, 400, 472], ['art-attic', 'l-accents'])),
   // Bookcases stand against the back wall; the armchair and the lamp's side table stand out in the room.
-  booknook: (s) => `${[10, 268].map((x) => block(x, 0, 0, 122, 26, WALL, '#6b4226')).join('')}${upright(26, cutout(s, 'cases', [0, 60, 400, 472], ['l-shelftrims', 'l-accents'], ['art-booknook-cases']))}
+  booknook: (s, room) => `${[10, 268].map((x) => block(x, 0, 0, 122, 26, WALL, room.furniture.booknook.color)).join('')}${upright(26, cutout(s, 'cases', [0, 60, 400, 472], ['l-shelftrims', 'l-accents'], ['art-booknook-cases']))}
 ${upright(80, cutout(s, 'chair', [108, 300, 372, 528], ['l-throws'], ['art-booknook-front']), NOOK_FOOT)}`,
-  closet: (s) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
-${block(24, 0, 0, 104, 30, 120, '#f3ece0')}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
+  closet: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 470], ['l-mgarlands', 'l-wardrobe', 'l-accents'], ['art-closet-wall']))}
+${block(24, 0, 0, 104, 30, 120, room.furniture.closet.color)}${upright(30, cutout(s, 'dresser', [18, 348, 134, 472], [], ['art-closet-dresser']))}
 ${upright(FORM_DEPTH, cutout(s, 'form', [110, 150, 290, 546], ['l-outfits', 'l-wraps', 'l-hats'], ['art-closet-form']), FORM_FOOT)}`,
   powder: (s, room) => `${upright(0, cutout(s, 'wall', [0, 34, 400, 462], ['l-mgarlands', 'l-accents'], ['art-powder-wall']))}${upright(0, cutout(s, 'trims', [118, 60, 400, 440], ['l-fixtures']))}
 ${upright(60, cutout(s, 'toilet', [18, 322, 112, 500], ['l-fixtures'], ['art-powder-front']), 492)}

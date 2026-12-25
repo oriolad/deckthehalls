@@ -55,10 +55,11 @@ export const FLOOR_COLORS = [
 export const FURNITURE_COLORS = [
   { name: 'Walnut', hex: '#6b4226' },
   { name: 'Chestnut', hex: '#7a4a2c' },
+  { name: 'Pecan', hex: '#8a5a36' },
   { name: 'Oak', hex: '#a0703f' },
   { name: 'Maple', hex: '#d1ab72' },
   { name: 'Ebony', hex: '#2b2522' },
-  { name: 'Snow', hex: '#f4f1ec' },
+  { name: 'Snow', hex: '#f3ece0' },
   { name: 'Cream', hex: '#e6d8c0' },
   { name: 'Sage', hex: '#9bb39a' },
   { name: 'Mint', hex: '#8fd1b8' },
@@ -719,7 +720,9 @@ export const ROOM_PARTS = [
   {
     id: 'furniture', name: 'Furniture', perScene: true, scenes: FURNISHED, palette: FURNITURE_COLORS, options: FURNITURE_FINISHES,
     initial: { style: 'paint', color: '#6b4226' },
-    initialFor: { mantel: { color: '#e6d8c0' }, kitchen: { color: '#9bb39a' }, powder: { color: '#4a6a7c' }, bedroom: { color: '#7a4a2c' } },
+    initialFor: {
+      mantel: { color: '#e6d8c0' }, kitchen: { color: '#9bb39a' }, powder: { color: '#4a6a7c' }, landing: { color: '#8a5a36' }, bedroom: { color: '#7a4a2c' }, closet: { color: '#f3ece0' },
+    },
   },
   {
     id: 'rug', name: 'Rug', perScene: true, scenes: INDOOR, palette: COLORS, accentName: 'Border', view: '-160 -118 320 236', options: RUGS,

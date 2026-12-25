@@ -773,11 +773,12 @@ ${[170, 230].map((x) => `<path d="M${x - 28} 392Q${x - 30} 378 ${x - 24} 372Q${x
 
 // ---------- book nook ----------
 
-const NOOK_WOOD = { wood: '#6b4226', dark: '#4e2d17', light: '#8a5a36', hi: '#a26a42', back: '#2e1d12' };
+/** The book nook's wood tones, all from one furniture color. */
+const nookWood = (wood) => ({ wood, dark: tone(wood, 0.7), light: tone(wood, 1.3), hi: tone(wood, 1.55), back: tone(wood, 0.43) });
 
 /** One bookcase of `geo` (see BOOKCASES), `x0` its left edge: open shelves above a two-door cupboard. */
-function bookcaseArt(geo, x0) {
-  const { wood, dark, light, hi, back } = NOOK_WOOD;
+function bookcaseArt(geo, x0, wood = '#6b4226') {
+  const { dark, light, hi, back } = nookWood(wood);
   const { w, side, shelves, cupboard, foot } = geo;
   const ix = x0 + side;
   const iw = w - side * 2;
@@ -797,7 +798,7 @@ ${door(ix + 2)}${door(ix + 4 + dw)}${[ix + dw - 4, ix + dw + 10].map((x) => `<ci
 }
 
 /** All the bookcases of `geo`, drawn around the middle of their cornices' top edge. */
-const bookcasesArt = (geo) => geo.cases.map((x0) => bookcaseArt(geo, x0)).join('');
+const bookcasesArt = (geo, wood) => geo.cases.map((x0) => bookcaseArt(geo, x0, wood)).join('');
 export const PREVIEW_BOOKCASE_ART = bookcasesArt(PREVIEW_BOOKCASE);
 
 /** The velvet wingback armchair, drawn around the top centre of its seat cushion. */
@@ -828,8 +829,8 @@ ${both(arm)}
 <path d="M-84 28H84V62Q0 66 -84 62Z" fill="${mid}" stroke="${dark}" stroke-width=".8"/><path d="M-84 30.5H84" stroke="${light}" stroke-width="1.2" opacity=".5"/>${nails}`;
 })();
 
-function bookNook() {
-  const { wood, dark, light, hi } = NOOK_WOOD;
+function bookNook(wood) {
+  const { dark, light, hi } = nookWood(wood);
   const t = SIDE_TABLE_Y;
   const lamp = `<circle cx="348" cy="392" r="46" fill="#ffd98a" class="halo"/>
 <ellipse cx="348" cy="${t}" rx="10" ry="3" fill="#a8841c"/><path d="M341 ${t - 1}Q338 ${t - 12} 344 ${t - 20}Q348 ${t - 24} 352 ${t - 20}Q358 ${t - 12} 355 ${t - 1}Z" fill="#c9a227"/>
@@ -840,13 +841,12 @@ function bookNook() {
 <path d="M325 ${t + 6}H335L333.5 512H326.5Z" fill="${wood}"/><ellipse cx="330" cy="484" rx="6.5" ry="3" fill="${light}"/>
 <path d="M300 ${t + 6}H360L356 ${t + 11}H304Z" fill="${dark}"/><rect x="294" y="${t}" width="72" height="6" rx="3" fill="${wood}"/><rect x="297" y="${t}" width="66" height="1.4" fill="${hi}"/>`;
   return `<ellipse cx="${BK + 200}" cy="330" rx="230" ry="250" fill="url(#warm)"/>
-<g transform="translate(${BK} 0)"><g id="art-booknook-cases"><g transform="translate(${BOOKCASES.x - BK} ${BOOKCASES.y})">${bookcasesArt(BOOKCASES)}</g></g>
+<g transform="translate(${BK} 0)"><g id="art-booknook-cases"><g transform="translate(${BOOKCASES.x - BK} ${BOOKCASES.y})">${bookcasesArt(BOOKCASES, wood)}</g></g>
 <g id="art-booknook-front">${table}${lamp}<g transform="translate(${CHAIR.x - BK} ${CHAIR.y})">${CHAIR_ART}</g></g></g>`;
 }
 
-function closet() {
-  const cream = '#f3ece0';
-  const creamEdge = '#d6c8ae';
+function closet(cream) {
+  const creamEdge = tone(cream, 0.86);
   const gold = '#c9a227';
   const bulb = (x, y, i) => `<circle cx="${x}" cy="${y}" r="7" fill="#ffe7a3" class="halo" style="animation-delay:-${((i * 0.4) % 2.4).toFixed(1)}s"/><circle cx="${x}" cy="${y}" r="3.4" fill="#fff6d8" stroke="#e8d7a8" stroke-width=".8"/>`;
   const shelf = (y) => `<rect x="278" y="${y}" width="102" height="6" fill="${cream}" stroke="${creamEdge}" stroke-width=".8"/><rect x="278" y="${y + 6}" width="102" height="3" fill="#000" opacity=".15"/>`;
@@ -1027,9 +1027,10 @@ const STEPS_DOWN = Array.from({ length: 6 }, (_, i) => {
   return { cx, w, top: STAIRWELL.top + 6 + k * 26, h: 26, xl: cx - w / 2, xr: cx + w / 2 };
 });
 
-function landing() {
-  const wood = '#8a5a36';
-  const dark = '#4e2d17';
+function landing(wood) {
+  const dark = tone(wood, 0.55);
+  const railWood = '#8a5a36';
+  const railDark = '#4e2d17';
   const trim = '#efe6d6';
   const { x0, x1, top } = BEDROOM_DOOR;
   const panel = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="none" stroke="${dark}" stroke-width="1.4" opacity=".7"/>`;
@@ -1042,7 +1043,7 @@ function landing() {
 <circle cx="${h.x0 + 18}" cy="${CEILING_H - 8}" r="1.6" fill="#a8841c"/><circle cx="${h.x1 - 18}" cy="${CEILING_H - 8}" r="1.6" fill="#a8841c"/>
 <rect y="${CEILING_H}" width="400" height="5" fill="${trim}"/><rect y="${CEILING_H + 5}" width="400" height="3" fill="#d6c9b0"/><rect y="${CEILING_H + 8}" width="400" height="2" fill="#000" opacity=".15"/>
 <g class="pullcord"><circle cx="${h.cord}" cy="${CEILING_H - 6}" r="2" fill="#c9a227"/><path d="M${h.cord} ${CEILING_H - 6}V${h.pull}" stroke="#f4efe6" stroke-width="1.4"/>
-<rect x="${h.cord - 2}" y="${h.pull - 2}" width="4" height="4" rx="1" fill="#c9a227"/><rect x="${h.cord - 3.5}" y="${h.pull + 2}" width="7" height="16" rx="3.5" fill="${wood}"/><rect x="${h.cord - 1.5}" y="${h.pull + 4}" width="2" height="12" rx="1" fill="#b07a4c"/></g>`;
+<rect x="${h.cord - 2}" y="${h.pull - 2}" width="4" height="4" rx="1" fill="#c9a227"/><rect x="${h.cord - 3.5}" y="${h.pull + 2}" width="7" height="16" rx="3.5" fill="${railWood}"/><rect x="${h.cord - 1.5}" y="${h.pull + 4}" width="2" height="12" rx="1" fill="#b07a4c"/></g>`;
   return `<ellipse cx="${LD + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
 <g transform="translate(${LD} 0)">
 ${ceiling}
@@ -1062,19 +1063,20 @@ ${panel(x0 + 10, top + 12, pw, 84)}${panel(x0 + 20 + pw, top + 12, pw, 84)}${pan
 <path d="M0 ${STAIRWELL.top}H${STAIRWELL.x1}V620H0Z" fill="#2a1d15"/>
 ${stepsArt(STEPS_DOWN)}
 <path d="M${STAIRWELL.x1} ${STAIRWELL.top}V620" stroke="#000" stroke-opacity=".35" stroke-width="3"/>
-<rect x="0" y="${STAIRWELL.top - 3}" width="${STAIRWELL.x1 + 4}" height="5" fill="${wood}"/>
+<rect x="0" y="${STAIRWELL.top - 3}" width="${STAIRWELL.x1 + 4}" height="5" fill="${railWood}"/>
 <g stroke="${trim}" stroke-width="2.4" stroke-linecap="round">${balusters.map((x) => `<path d="M${x} 424V${STAIRWELL.top - 3}"/>`).join('')}</g>
 <g fill="${trim}">${balusters.map((x) => `<ellipse cx="${x}" cy="452" rx="2.4" ry="3.4"/>`).join('')}</g>
-<path d="M-4 420H${STAIRWELL.x1}" stroke="${dark}" stroke-width="7" stroke-linecap="round"/><path d="M-4 418.4H${STAIRWELL.x1}" stroke="${wood}" stroke-width="2" stroke-linecap="round"/>
+<path d="M-4 420H${STAIRWELL.x1}" stroke="${railDark}" stroke-width="7" stroke-linecap="round"/><path d="M-4 418.4H${STAIRWELL.x1}" stroke="${railWood}" stroke-width="2" stroke-linecap="round"/>
 <rect x="${STAIRWELL.x1 - 6}" y="422" width="12" height="44" fill="#6b4226"/><rect x="${STAIRWELL.x1}" y="422" width="6" height="44" fill="#000" opacity=".18"/>
 <rect x="${STAIRWELL.x1 - 8}" y="462" width="16" height="10" fill="#5a3620"/><rect x="${STAIRWELL.x1 - 7.5}" y="410" width="15" height="6" rx="1.5" fill="#5a3620"/>
 <circle cx="${STAIRWELL.x1}" cy="404" r="6.5" fill="#6b4226"/><circle cx="${STAIRWELL.x1 - 2}" cy="402" r="2" fill="#a26a42"/>
 </g>`;
 }
 
-function attic() {
+function attic(trunk) {
   const wood = '#7a5136';
   const dark = '#4e2d17';
+  const trunkDark = tone(trunk, 0.7);
   const { trunk: t, boxes, hatch: h } = ATTIC;
   // Roof slopes from the top corners down to the knee walls at y 250.
   const slope = (side) => {
@@ -1087,7 +1089,7 @@ function attic() {
 <rect x="${x0}" y="${top}" width="${x1 - x0}" height="5" fill="#000" opacity=".1"/><rect x="${(x0 + x1) / 2 - 7}" y="${top}" width="14" height="${r1((bottom - top) * 0.45)}" fill="#e8d2a8" opacity=".85"/>
 <rect x="${(x0 + x1) / 2 - 26}" y="${r1(top + (bottom - top) * 0.52)}" width="52" height="18" rx="2" fill="#fff6e4"/><text x="${(x0 + x1) / 2}" y="${r1(top + (bottom - top) * 0.52 + 13)}" text-anchor="middle" font-size="11" font-weight="800" fill="#8f1d2c">${label}</text>`;
   return `<ellipse cx="${AT + 200}" cy="320" rx="220" ry="250" fill="url(#warm)"/>
-<g transform="translate(${AT} 0)" id="art-attic">
+<g transform="translate(${AT} 0)">
 <clipPath id="attic-win-clip"><circle cx="200" cy="158" r="36"/></clipPath>
 <g clip-path="url(#attic-win-clip)"><rect x="164" y="122" width="72" height="72" fill="url(#sky-g)"/>${starDots([[180, 140], [214, 134], [196, 152], [222, 160]])}<circle cx="184" cy="146" r="6" fill="#fdf3c8"/>
 ${flakes(164, 72, 118, 8)}<path d="M164 180Q186 170 204 176T236 172V194H164Z" fill="#eef4fb"/></g>
@@ -1097,10 +1099,10 @@ ${slope(-1)}${slope(1)}
 <path d="M272 74V128" stroke="#2b2522" stroke-width="1.4"/><rect x="268" y="126" width="8" height="7" rx="1" fill="#8a8f96"/>
 <circle cx="272" cy="142" r="26" fill="#ffd98a" class="halo"/><circle cx="272" cy="141" r="8" fill="#fff3b0" stroke="#e6d28a" stroke-width="1"/>
 <ellipse cx="${(t.x0 + t.x1) / 2}" cy="472" rx="64" ry="4" fill="#000" opacity=".25"/>
-<rect x="${t.x0}" y="${t.top + 8}" width="${t.x1 - t.x0}" height="${470 - t.top - 8}" fill="#6b4226" stroke="${dark}" stroke-width="1.4"/>
-<path d="M${t.x0} ${t.top + 10}V${t.top}Q${(t.x0 + t.x1) / 2} ${t.top - 14} ${t.x1} ${t.top}V${t.top + 10}Z" fill="#7a4a2c" stroke="${dark}" stroke-width="1.4"/>
+<rect x="${t.x0}" y="${t.top + 8}" width="${t.x1 - t.x0}" height="${470 - t.top - 8}" fill="${trunk}" stroke="${trunkDark}" stroke-width="1.4"/>
+<path d="M${t.x0} ${t.top + 10}V${t.top}Q${(t.x0 + t.x1) / 2} ${t.top - 14} ${t.x1} ${t.top}V${t.top + 10}Z" fill="${tone(trunk, 1.14)}" stroke="${trunkDark}" stroke-width="1.4"/>
 <path d="M${t.x0 + 16} ${t.top - 6}V470M${t.x1 - 16} ${t.top - 6}V470M${t.x0} ${t.top + 10}H${t.x1}" stroke="#c9a227" stroke-width="3.4"/>
-<rect x="${(t.x0 + t.x1) / 2 - 7}" y="${t.top + 6}" width="14" height="14" rx="2" fill="#c9a227"/><circle cx="${(t.x0 + t.x1) / 2}" cy="${t.top + 14}" r="2" fill="${dark}"/>
+<rect x="${(t.x0 + t.x1) / 2 - 7}" y="${t.top + 6}" width="14" height="14" rx="2" fill="#c9a227"/><circle cx="${(t.x0 + t.x1) / 2}" cy="${t.top + 14}" r="2" fill="${trunkDark}"/>
 ${box(boxes[0], 470, 'LIGHTS')}${box(boxes[1], boxes[0].top, 'XMAS')}
 <path d="M${h.x0} ${h.top}H${h.x1}L${h.x1 + 6} ${h.bottom}H${h.x0 - 6}Z" fill="#2a1d15" stroke="${wood}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M180 ${h.bottom}L182 ${h.top - 24}M220 ${h.bottom}L218 ${h.top - 24}" stroke="#a0703f" stroke-width="5" stroke-linecap="round"/>
@@ -1132,7 +1134,7 @@ function exitsMarkup() {
 const pathOfPts = (pts) => 'M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L');
 
 /** Furniture artwork per scene, drawn in the furniture color the room styling picks (into `art-<scene>`). */
-export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, bedroom };
+export const FURNITURE_ART = { mantel: fireplace, kitchen, dining, powder: powderRoom, landing, bedroom, closet, booknook: bookNook, attic };
 
 /**
  * The whole room artwork. Fixtures carry `art-*` ids so the house map can show them too; scenes with
@@ -1161,7 +1163,7 @@ ${ITEM_DEFS}
 </defs>
 <g clip-path="url(#cam-clip)">
 <g id="room-wall"></g><g id="art-windows">${windowsArt()}</g><g id="room-floor"></g><g id="room-windows"></g><g id="room-rugs"></g><g id="room-art"></g>
-<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing">${landing()}</g><g id="art-bedroom"></g>${closet()}${bookNook()}${attic()}
+<g id="art-tree">${tree()}</g><g id="art-mantel"></g><g id="art-stairs">${staircase()}</g><g id="art-kitchen"></g><g id="art-dining"></g><g id="art-photo">${photoCorner()}</g><g id="art-powder"></g><g id="art-landing"></g><g id="art-bedroom"></g><g id="art-closet"></g><g id="art-booknook"></g><g id="art-attic"></g>
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g><g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}</g>
 ${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
 </g>`;
