@@ -124,25 +124,32 @@
 
 <div id="salon" class="modal" hidden>
   <div class="modal-card salon-card">
+    <span id="salon-hearts" role="status"></span>
     <button id="salon-x" class="modal-x" aria-label="Close">✕</button>
     <h2 id="salon-title"></h2>
     <svg id="salon-view" viewBox="-120 -172 240 200"></svg>
     <nav id="salon-tabs" class="seg salon-seg">
-      <button data-stab="brush">Brush</button>
-      <button data-stab="fur">Fur</button>
-      <button data-stab="outfit">Outfits</button>
-      <button data-stab="name">Name</button>
+      <button data-stab="brush" aria-label="Brush" title="Brush"></button>
+      <button data-stab="fur" aria-label="Fur" title="Fur"></button>
+      <button data-stab="outfit" aria-label="Outfits" title="Outfits"></button>
+      <button data-stab="name" aria-label="Name" title="Name"></button>
     </nav>
     <div id="salon-pane">
       <div id="salon-tiles"></div>
       <div id="salon-mode" class="seg">
-        <button data-fmode="fur">Fur</button>
-        <button data-fmode="marks">Markings</button>
+        <button data-fmode="fur" aria-label="Fur color" title="Fur color"></button>
+        <button data-fmode="marks" aria-label="Markings color" title="Markings color"></button>
       </div>
       <div id="salon-sw" class="swatches"></div>
-      <div id="salon-name" class="name-row" hidden>
-        <input id="cat-name" type="text" maxlength="6" placeholder="Kitty" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Cat's name">
-        <button id="cat-dice" class="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="16.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="7.5" cy="16.5" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+      <div id="salon-name" hidden>
+        <div class="name-row">
+          <input id="cat-name" type="text" maxlength="6" placeholder="Kitty" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Cat's name">
+          <button id="cat-dice" class="dice" aria-label="Pick a surprise name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#d62839"/><g fill="#fff8ec"><circle cx="7.5" cy="7.5" r="1.9"/><circle cx="16.5" cy="7.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="7.5" cy="16.5" r="1.9"/><circle cx="16.5" cy="16.5" r="1.9"/></g></svg></button>
+        </div>
+        <div class="modal-actions">
+          <button id="cat-name-cancel" class="chip">Cancel</button>
+          <button id="cat-name-ok" class="chip primary">OK</button>
+        </div>
       </div>
       <p id="salon-hint"></p>
     </div>

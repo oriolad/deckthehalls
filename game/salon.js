@@ -10,6 +10,7 @@ const HAPPY_MS = 900; // the cat keeps its eyes closed this long after a stroke
 const CHEER_EVERY = 8;
 const CHEERS = ['So fluffy!', 'Purr-fect!', 'Silky soft!', 'What a cutie!', 'Sparkly clean!', 'Best groomed in town!'];
 const CAT = { x: 34, y: 2, s: 2 }; // where the cat sits on the vanity
+const HEAD = { x: CAT.x + 3 * CAT.s, y: CAT.y - 44 * CAT.s }; // the middle of its head
 const HIT = '<ellipse cx="4" cy="-30" rx="38" ry="34" fill="transparent"/>';
 const SPARKLE = 'M0 -5L1.2 -1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2 -1.2Z';
 const HEART = 'M0 3.6C-4.8 .2 -7.4 -2.2 -7.4 -4.8C-7.4 -7.1 -5.6 -8.6 -3.7 -8.6C-2.2 -8.6 -.8 -7.8 0 -6.6C.8 -7.8 2.2 -8.6 3.7 -8.6C5.6 -8.6 7.4 -7.1 7.4 -4.8C7.4 -2.2 4.8 .2 0 3.6Z';
@@ -46,6 +47,39 @@ const TOOLS = [
 ];
 const TOOL = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const EDGE = 'rgba(59, 42, 30, .35)';
+const icon = (viewBox, art) => `<svg viewBox="${viewBox}" aria-hidden="true">${art}</svg>`;
+const SANTA = outfitOf('santa');
+
+/** The pictures on the tabs and on the fur/markings switch; some show the cat's own colors. */
+const TAB_ICON = {
+  brush: () => icon('-18 -18 36 36', TOOL.brush.icon),
+  fur: (cat) => icon('-20 -23 40 37', catHead({ ...cat, outfit: 'none' })),
+  outfit: () => icon('-15 -36 42 34', SANTA.art(SANTA.color)),
+  name: () =>
+    icon(
+      '-18 -18 36 36',
+      `<g transform="rotate(-12)"><path d="M-15 -8.5H9L16.5 0L9 8.5H-15Q-17 8.5 -17 6.5V-6.5Q-17 -8.5 -15 -8.5Z" fill="#fff8ec" stroke="#d98aa8" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="10" r="1.9" fill="#d98aa8"/><text x="-4" y="3.8" text-anchor="middle" font-size="10.5" font-weight="900" fill="#8e3a5e">Aa</text></g>`,
+    ),
+};
+const MODE_ICON = {
+  fur: (cat) =>
+    icon(
+      '-12 -14 24 24',
+      [[0, 4, 7, 6], [-8, -4, 3, 3.8], [-3, -9.4, 3, 3.8], [3, -9.4, 3, 3.8], [8, -4, 3, 3.8]]
+        .map(([cx, cy, rx, ry]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${cat.fur}" stroke="${EDGE}" stroke-width="1"/>`)
+        .join(''),
+    ),
+  marks: (cat) =>
+    icon(
+      '-12 -12 24 24',
+      `<rect x="-10" y="-10" width="20" height="20" rx="6" fill="${cat.fur}" stroke="${EDGE}" stroke-width="1"/>
+<path d="M-5.5 -9.5Q-1.5 -3.5 -5.5 2.5M.5 -9.5Q4.5 -2.5 .5 4.5M6 -9Q9 -4 6 1" fill="none" stroke="${cat.marks}" stroke-width="3" stroke-linecap="round"/>`,
+    ),
+};
+
 /**
  * The grooming corner in `el` (see index.html). `getCat` is the cat's state, changed here in place; `swatches`
  * and `scrollable` are the game's color swatch row and mouse scrolling for strips. `onLook`, `onName` and
@@ -61,6 +95,9 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
   const nameRow = $('#salon-name');
   const nameInput = $('#cat-name');
   const diceBtn = $('#cat-dice');
+  const nameOk = $('#cat-name-ok');
+  const nameCancel = $('#cat-name-cancel');
+  const heartsEl = $('#salon-hearts');
   const hintEl = $('#salon-hint');
   const titleEl = $('#salon-title');
   let tab = 'brush';
@@ -112,9 +149,20 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
   function renderCat(happy) {
     const look = getCat();
     catEl.setAttribute('class', `salon-cat cat ${happy ? 'pet' : 'sit'}`);
-    catEl.innerHTML = catSitting(look, happy) + HIT;
+    view.classList.toggle('purr', happy);
+    catEl.innerHTML = `<g class="salon-body">${catSitting(look, happy)}${HIT}</g>`;
     // In the mirror: seen from a little to the side, further away.
-    mirrorEl.innerHTML = `<g transform="translate(-64 14) scale(${-CAT.s * 0.86} ${CAT.s * 0.86})">${catSitting(look, happy)}</g>`;
+    mirrorEl.innerHTML = `<g transform="translate(-64 14) scale(${-CAT.s * 0.86} ${CAT.s * 0.86})"><g class="salon-body">${catSitting(look, happy)}</g></g>`;
+  }
+
+  function renderHearts(bump) {
+    const n = getCat().hearts;
+    heartsEl.textContent = `♥ ${n}`;
+    heartsEl.setAttribute('aria-label', `${n} heart${n === 1 ? '' : 's'}`);
+    if (!bump) return;
+    heartsEl.classList.remove('bump');
+    void heartsEl.offsetWidth; // restart the bump animation
+    heartsEl.classList.add('bump');
   }
 
   function renderPlate() {
@@ -137,29 +185,37 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
 
   const hideTool = () => toolEl.setAttribute('visibility', 'hidden');
 
-  function sprinkle(p) {
-    const t = TOOL[tool];
-    for (let i = 0; i < 3; i++) {
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.setAttribute('transform', `translate(${r1(p.x + rand(-10, 10))} ${r1(p.y + rand(-8, 8))})`);
-      g.innerHTML = `<g class="groom-fx" style="--dx:${r1(rand(-22, 22))}px;--dy:${r1(t.rise * rand(0.7, 1.2))}px;animation-delay:${i * 60}ms">${t.fx(i)}</g>`;
-      fxEl.append(g);
-      setTimeout(() => g.remove(), 1300);
-    }
+  /** One rising, fading effect `art` at (x, y), drifting by (dx, dy). */
+  function puff(x, y, dx, dy, art, delay = 0) {
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('transform', `translate(${r1(x)} ${r1(y)})`);
+    g.innerHTML = `<g class="groom-fx" style="--dx:${r1(dx)}px;--dy:${r1(dy)}px;animation-delay:${delay}ms">${art}</g>`;
+    fxEl.append(g);
+    setTimeout(() => g.remove(), 1100 + delay);
   }
 
-  /** A stroke over the cat: a sprinkle of sparkles, a happy cat, and a heart. */
+  function sprinkle(p) {
+    const t = TOOL[tool];
+    for (let i = 0; i < 3; i++) puff(p.x + rand(-10, 10), p.y + rand(-8, 8), rand(-22, 22), t.rise * rand(0.7, 1.2), t.fx(i), i * 60);
+  }
+
+  /** A stroke over the cat: a sprinkle from the tool, a purring cat, and a heart floating up off its head. */
   function groom(e) {
     if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('.salon-cat')) return;
     const now = performance.now();
     if (now - lastStroke < STROKE_MS) return;
     lastStroke = now;
     sprinkle(toView(e));
-    if (!catEl.classList.contains('pet')) renderCat(true);
+    puff(HEAD.x + rand(-14, 14), HEAD.y - 36, rand(-16, 16), -46, `<path d="${HEART}" fill="#ff5d8f" stroke="#fff" stroke-width=".8" transform="scale(1.6)"/>`);
+    if (!catEl.classList.contains('pet')) {
+      renderCat(true);
+      puff(HEAD.x + 34, HEAD.y - 6, 10, -24, '<text text-anchor="middle" font-size="13" font-weight="900" font-style="italic" fill="#a0607e" stroke="#fff" stroke-width="3" paint-order="stroke">purr~</text>');
+    }
     clearTimeout(happyTimer);
     happyTimer = setTimeout(() => renderCat(false), HAPPY_MS);
     if (++strokes % CHEER_EVERY === 0) hintEl.textContent = pick(CHEERS);
     onStroke();
+    renderHearts(true);
   }
 
   view.addEventListener('pointerdown', (e) => {
@@ -193,7 +249,7 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
     const name = nameOf(getCat());
     return {
       brush: `Stroke ${name} with the ${TOOL[tool].name.toLowerCase()} · every stroke is a heart`,
-      fur: 'Pick a coat, then color it in',
+      fur: coatOf(getCat().coat).marks === false ? 'Pick a coat, then color it in' : `Pick a coat, then color its ${furMode === 'fur' ? 'fur' : 'markings'}`,
       outfit: `Dress ${name} up for the holidays`,
       name: `Up to ${NAME_MAX} letters · it hangs on the cat room wall`,
     }[tab];
@@ -204,6 +260,7 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
     for (const b of tabsEl.children) {
       b.classList.toggle('on', b.dataset.stab === tab);
       b.setAttribute('aria-pressed', String(b.dataset.stab === tab));
+      b.innerHTML = TAB_ICON[b.dataset.stab](cat);
     }
     const coat = coatOf(cat.coat);
     if (coat.marks === false) furMode = 'fur';
@@ -212,7 +269,11 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
     modeEl.hidden = tab !== 'fur' || coat.marks === false;
     swEl.hidden = tab === 'brush' || tab === 'name' || (tab === 'outfit' && cat.outfit === 'none');
     nameRow.hidden = tab !== 'name';
-    for (const b of modeEl.children) b.classList.toggle('on', b.dataset.fmode === furMode);
+    for (const b of modeEl.children) {
+      b.classList.toggle('on', b.dataset.fmode === furMode);
+      b.setAttribute('aria-pressed', String(b.dataset.fmode === furMode));
+      if (tab === 'fur') b.innerHTML = MODE_ICON[b.dataset.fmode](cat);
+    }
     if (tab === 'brush') tilesEl.innerHTML = TOOLS.map((t) => tile('data-tool', t.id, t.name, '-18 -18 36 36', t.icon, t.id === tool)).join('');
     if (tab === 'fur') {
       tilesEl.innerHTML = COATS.map((o) => tile('data-coat', o.id, o.name, '-30 -70 60 74', catSitting({ ...cat, coat: o.id, outfit: 'none' }), o.id === cat.coat)).join('');
@@ -225,7 +286,10 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
       }).join('');
       swEl.innerHTML = swatches(cat.outfitColor, false, OUTFIT_COLORS);
     }
-    if (tab === 'name') nameInput.value = cat.name;
+    if (tab === 'name') {
+      nameInput.value = cat.name;
+      syncName();
+    }
     hintEl.textContent = hint();
     [tilesEl.scrollLeft, swEl.scrollLeft] = scroll;
   }
@@ -274,28 +338,53 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
     lookChanged();
   });
 
+  // The name being typed or rolled is only a draft until OK; Cancel puts back the name the cat has.
+  const nameDirty = () => nameInput.value.trim() !== getCat().name.trim();
+
+  function syncName() {
+    nameOk.disabled = nameCancel.disabled = !nameDirty();
+  }
+
+  function acceptName() {
+    if (!nameDirty()) return;
+    const cat = getCat();
+    cat.name = nameInput.value.trim();
+    nameInput.value = cat.name;
+    nameInput.blur();
+    syncName();
+    nameChanged();
+    hintEl.textContent = `Nice to meet you, ${nameOf(cat)}!`;
+  }
+
+  function cancelName() {
+    nameInput.value = getCat().name;
+    nameInput.blur();
+    syncName();
+    hintEl.textContent = hint();
+  }
+
   nameInput.addEventListener('input', () => {
     const v = cleanName(nameInput.value);
     if (v !== nameInput.value) nameInput.value = v;
-    getCat().name = v;
-    nameChanged();
-  });
-  nameInput.addEventListener('change', () => {
-    getCat().name = nameInput.value.trim();
-    nameInput.value = getCat().name;
-    nameChanged();
+    syncName();
   });
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') nameInput.blur();
+    if (e.key === 'Enter') {
+      if (nameDirty()) acceptName();
+      else nameInput.blur();
+    } else if (e.key === 'Escape' && nameDirty()) {
+      e.stopPropagation(); // drop the draft rather than closing the grooming corner
+      cancelName();
+    }
   });
+  nameOk.addEventListener('tap', acceptName);
+  nameCancel.addEventListener('tap', cancelName);
   diceBtn.addEventListener('tap', () => {
-    const cat = getCat();
-    cat.name = randomCatName(cat.name);
-    nameInput.value = cat.name;
+    nameInput.value = randomCatName(nameInput.value.trim());
     diceBtn.classList.remove('roll');
     void diceBtn.offsetWidth; // restart the tumble when rolled again mid-spin
     diceBtn.classList.add('roll');
-    nameChanged();
+    syncName();
   });
   diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
 
@@ -312,6 +401,7 @@ export function createSalon(el, { getCat, swatches, scrollable, onLook, onName, 
       strokes = 0;
       renderView();
       renderPane();
+      renderHearts(false);
       el.hidden = false;
     },
     hide() {
