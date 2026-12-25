@@ -779,7 +779,7 @@ const PREVIEW_WINDOW = { x0: 62, x1: 98, top: 28, bottom: 92, floor: 126, arch: 
  * Values are { style, color, accent }.
  */
 export const ROOM_PARTS = [
-  { id: 'wall', name: 'Walls', scenes: INDOOR, palette: WALL_COLORS, accentName: 'Pattern', view: '0 0 160 128', options: WALLPAPERS, initial: { style: 'stripes', color: '#1f4442', accent: '#f2efe8' } },
+  { id: 'wall', name: 'Walls', perScene: true, scenes: INDOOR, palette: WALL_COLORS, accentName: 'Pattern', view: '0 0 160 128', options: WALLPAPERS, initial: { style: 'stripes', color: '#1f4442', accent: '#f2efe8' } },
   {
     id: 'floor', name: 'Floor', perScene: true, scenes: INDOOR, palette: FLOOR_COLORS, accentName: 'Second color', view: '0 0 160 128', options: FLOORS,
     initial: { style: 'planks', color: '#7a5136', accent: '#e3d6bd' },
@@ -836,9 +836,13 @@ export function normalizeRoom(saved = {}) {
 
 export const optionOf = (part, v) => part.options.find((o) => o.id === v.style);
 
-export function wallMarkup(v) {
-  const opt = optionOf(ROOM_PART.wall, v);
-  return SPANS.map(([x0, x1], i) => `${surface(opt, v.color, v.accent, `room-wp-${i}`, x0, 0, x1 - x0, WALL_H)}<rect x="${x0}" width="${x1 - x0}" height="${WALL_H}" fill="url(#wall-shade)"/>`).join('');
+/** Each room's wallpaper in its own segment, shaded along each unbroken stretch of rooms. */
+export function wallMarkup(walls) {
+  const segments = SCENES.filter((sc) => walls[sc.id]).map((sc) => {
+    const v = walls[sc.id];
+    return surface(optionOf(ROOM_PART.wall, v), v.color, v.accent, `room-wp-${sc.id}`, sc.x, 0, VIEW_W, WALL_H);
+  }).join('');
+  return `${segments}${SPANS.map(([x0, x1]) => `<rect x="${x0}" width="${x1 - x0}" height="${WALL_H}" fill="url(#wall-shade)"/>`).join('')}`;
 }
 
 /** Each room's floor in its own segment, with a threshold line where two rooms meet. */

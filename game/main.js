@@ -1286,7 +1286,7 @@ function saveFace(id, data) {
   const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
   const when = playedWhen(data.played);
   const now = id === gameId ? '<em>Playing now</em>' : '';
-  return `<span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+  return `<span class="save-house" style="--wall:${normalizeRoom(data.room).wall.tree.color}">${HOUSE_ICON}</span>
 <span class="save-text"><b>${saveName(data)}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span>`;
 }
 

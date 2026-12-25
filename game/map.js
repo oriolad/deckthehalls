@@ -151,7 +151,7 @@ function diningTable(cloth, wood) {
 const FURNITURE = {
   tree: () => standing(200, 140, 0, `<g transform="translate(-200 -492)">${['art-tree', 'l-garlands', 'l-ornaments', 'l-toppers'].map(use).join('')}</g>`),
   mantel: (s, room) => {
-    const c = room.wall.color;
+    const c = room.wall.mantel.color;
     return `${block(78, 0, 0, 244, 50, WALL, c)}${block(64, 0, 0, 272, 50, 166, room.furniture.mantel.color)}${block(44, 0, 164, 312, 50, 18, '#7a4a2c')}
 ${upright(50, cutout(s, 'chimney', [78, 60, 322, 470], ['room-wall']))}
 ${upright(50, cutout(s, 'hearth', [0, 60, 400, 480], ['art-mantel', 'l-wreaths', 'l-figures', 'l-stockings', 'l-mgarlands', 'l-accents']))}`;
@@ -254,7 +254,7 @@ function standingItems(scene, items, artOf) {
 const sideWall = (x, w, h, face) => block(x, 0, 0, w, DEPTH, h, CAP, { top: CAP, side: face });
 
 function roomArt(scene, room, items, artOf) {
-  const wall = room.wall.color;
+  const wall = room.wall[scene.id].color;
   const floor = room.floor[scene.id];
   const rug = room.rug[scene.id];
   const inner = shade(wall, -0.14);
@@ -321,10 +321,12 @@ function highlight(scene) {
 
 /** One storey `width` wide: the floor it stands on, its outer walls and, between them, its rooms. */
 function storey(level, width, room, rooms) {
+  // The outer left wall's inside is the first room's wall.
+  const first = SCENES.find((s) => !s.outdoor && levelOf(s) === level && COLS[s.id] === 0);
   const at = `<g class="map-art" transform="translate(${project(0, 0, level * STOREY).join(' ')})">`;
   const siding = shade(room.siding.color, -0.12);
   const slab = level ? block(-SIDE, -SIDE, -SLAB, HW + 2 * SIDE, DEPTH + SIDE, SLAB, CAP, { top: CAP, side: siding }) : '';
-  const outerLeft = block(-SIDE, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: shade(room.wall.color, -0.14) });
+  const outerLeft = block(-SIDE, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: shade(room.wall[first.id].color, -0.14) });
   const outerRight = block(width, -SIDE, 0, SIDE, DEPTH + SIDE, CEIL, CAP, { top: CAP, side: siding });
   return `${at}${slab}${outerLeft}</g>${rooms}${at}${outerRight}</g>`;
 }
