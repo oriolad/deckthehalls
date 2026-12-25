@@ -1149,7 +1149,10 @@ $('#unbox-x').addEventListener('tap', closeUnbox);
 const startEl = $('#start');
 const startHome = $('#start-home');
 const startNew = $('#start-new');
+const startSettings = $('#start-settings');
+const settingsBtn = $('#settings-btn');
 const savedList = $('#saved-list');
+const manageList = $('#manage-list');
 const nameInput = $('#game-name');
 const diceBtn = $('#dice');
 const finePointer = matchMedia('(pointer: fine)');
@@ -1192,37 +1195,53 @@ function enterGame(id, saved) {
   kitty.enter(state.scene);
 }
 
+const saveName = (data) => esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
+
+/** A saved game's house, name and progress, as shown in the start menu and the settings. */
+function saveFace(id, data) {
+  const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
+  const when = playedWhen(data.played);
+  const now = id === gameId ? '<em>Playing now</em>' : '';
+  return `<span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
+<span class="save-text"><b>${saveName(data)}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span>`;
+}
+
 function renderSaved() {
   const games = listGames();
   $('#saved-head').hidden = !games.length;
-  savedList.innerHTML = games
-    .map(({ id, data }) => {
-      const name = esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
-      const found = Array.isArray(data.unlocked) ? data.unlocked.filter((t) => ITEMS[t]).length : 0;
-      const when = playedWhen(data.played);
-      const now = id === gameId ? '<em>Playing now</em>' : '';
-      return `<li><button class="save-open" data-open="${esc(id)}"><span class="save-house" style="--wall:${normalizeRoom(data.room).wall.color}">${HOUSE_ICON}</span>
-<span class="save-text"><b>${name}</b><small>★ ${found}/${TOTAL}${when ? ` · ${when}` : ''}${now}</small></span></button>
-<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${name}">${TRASH_ICON}</button></li>`;
-    })
+  savedList.innerHTML = games.map(({ id, data }) => `<li><button class="save-open" data-open="${esc(id)}">${saveFace(id, data)}</button></li>`).join('');
+}
+
+/** The settings' saved games tab: every game with a button to delete it. */
+function renderManage() {
+  const games = listGames();
+  $('#manage-hint').hidden = !games.length;
+  $('#manage-empty').hidden = !!games.length;
+  manageList.innerHTML = games
+    .map(({ id, data }) => `<li><span class="save-open">${saveFace(id, data)}</span>
+<button class="save-del" data-del="${esc(id)}" aria-label="Delete ${saveName(data)}">${TRASH_ICON}</button></li>`)
     .join('');
 }
 
-function showNewGame(on) {
-  startHome.hidden = on;
-  startNew.hidden = !on;
-  if (!on) return;
-  nameInput.value = '';
-  // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
-  if (finePointer.matches) nameInput.focus();
+/** Show one page of the start menu: 'home' (new game and saved games), 'new' (name the house) or 'settings'. */
+function showStartView(view) {
+  startHome.hidden = view !== 'home';
+  startNew.hidden = view !== 'new';
+  startSettings.hidden = view !== 'settings';
+  settingsBtn.hidden = view !== 'home';
+  if (view === 'home') renderSaved();
+  else if (view === 'settings') renderManage();
+  else {
+    nameInput.value = '';
+    // Only bring up a keyboard for people who have one; on touch screens the dice may be all they need.
+    if (finePointer.matches) nameInput.focus();
+  }
 }
 
 function openStart() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  renderSaved();
-  showNewGame(false);
-  $('#start-x').hidden = !gameId;
+  showStartView('home');
   startEl.hidden = false;
 }
 
@@ -1254,9 +1273,10 @@ function createGame() {
 }
 
 $('#menu-btn').addEventListener('tap', openStart);
-$('#start-x').addEventListener('tap', closeStart);
-$('#new-game').addEventListener('tap', () => showNewGame(true));
-$('#new-back').addEventListener('tap', () => showNewGame(false));
+$('#new-game').addEventListener('tap', () => showStartView('new'));
+$('#new-back').addEventListener('tap', () => showStartView('home'));
+settingsBtn.addEventListener('tap', () => showStartView('settings'));
+$('#settings-back').addEventListener('tap', () => showStartView('home'));
 $('#new-start').addEventListener('tap', createGame);
 diceBtn.addEventListener('tap', rollDice);
 diceBtn.addEventListener('animationend', () => diceBtn.classList.remove('roll'));
@@ -1265,26 +1285,24 @@ nameInput.addEventListener('keydown', (e) => {
 });
 savedList.addEventListener('tap', (e) => {
   const open = e.target.closest('[data-open]');
+  if (!open) return;
+  const saved = readGame(open.dataset.open);
+  if (saved) startPlaying(open.dataset.open, saved);
+});
+manageList.addEventListener('tap', (e) => {
   const del = e.target.closest('[data-del]');
-  if (open) {
-    const saved = readGame(open.dataset.open);
-    if (saved) startPlaying(open.dataset.open, saved);
-  } else if (del) {
-    const name = del.closest('li').querySelector('b').textContent;
-    if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
-    deleteGame(del.dataset.del);
-    if (del.dataset.del === gameId) {
-      enterGame(null, null);
-      $('#start-x').hidden = true;
-    }
-    renderSaved();
-  }
+  if (!del) return;
+  const name = del.closest('li').querySelector('b').textContent;
+  if (!confirm(`Delete “${name}” and all its decorations? This can’t be undone.`)) return;
+  deleteGame(del.dataset.del);
+  if (del.dataset.del === gameId) enterGame(null, null);
+  renderManage();
 });
 
 window.addEventListener('keydown', (e) => {
   if (!startEl.hidden) {
     if (e.key !== 'Escape') return;
-    if (!startNew.hidden) showNewGame(false);
+    if (startHome.hidden) showStartView('home');
     else if (gameId) closeStart();
     return;
   }
