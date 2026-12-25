@@ -45,6 +45,13 @@ export const CATEGORIES = [
   { id: 'presents', scenes: ['tree', 'mantel', 'stairs', 'photo'], name: 'Presents', short: 'Presents', icon: 'cube', view: '-50 -90 100 96', tape: '#8e4bc4' },
 ];
 
+/** Scale a #rrggbb colour's channels by k (below 1 darker, above 1 lighter); unlike `shade`, wood stays warm as it lightens. */
+export function tone(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (s) => Math.min(255, Math.round(((n >> s) & 255) * k));
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
 /** Mix a #rrggbb colour toward white (amt > 0) or black (amt < 0). */
 export function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
