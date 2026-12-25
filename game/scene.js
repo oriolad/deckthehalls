@@ -113,10 +113,16 @@ const TOY_SHELF = { top: 340, cubby: 410 }; // local: top of the shelf unit, top
 
 /**
  * Wrapping room: rolls of paper hang on a wall rack of dowels, drawn around (x, y), the middle of the top dowel;
- * `rows` are each dowel's height from there and `w` their length. Handmade crafts peg on anywhere along the
+ * `rows` are each dowel's height from there, `w` their length and `r` the radius of a roll of paper on one. Small
+ * things stand on the dowels too, or on the rolls when paper is loaded. Handmade crafts peg on anywhere along the
  * string line. The worktable's top runs from `backY` to `frontY` (local coordinates).
  */
-export const RACK = { x: CR + 335, y: 130, rows: [0, 60, 120], w: 112 };
+export const RACK = { x: CR + 335, y: 130, rows: [0, 60, 120], w: 112, r: 13 };
+const DOWEL_TOP = 3; // from the middle of a rack dowel to its top
+/** How far something standing on a rack dowel rises to sit on the roll of paper loaded there. */
+export const ROLL_RISE = RACK.r - DOWEL_TOP;
+/** Whether a standing spot (world coordinates) is on one of the paper rack's dowels. */
+export const onRackDowel = (x, y) => Math.abs(x - RACK.x) <= RACK.w / 2 && RACK.rows.some((r) => y === RACK.y + r - DOWEL_TOP);
 export const CRAFT_LINE = { x: [CR + 44, CR + 240], y: 66 }; // pegs stop short of the rack, so crafts hang clear of it
 const CRAFT_TABLE = { backY: 392, frontY: 424, backL: 98, backR: 302, frontL: 82, frontR: 318, foot: 522 };
 
@@ -208,6 +214,8 @@ const SURFACES = {
     { x: [CR + 24, CR + 376], y: [536, 608] }, // floor in front of the table
     { x: [CR + 24, CR + 72], y: [492, 608] }, // floor left of the table
     { x: [CR + 328, CR + 376], y: [492, 608] }, // floor right of the table
+    // The paper rack's dowels (kept between its wall plates).
+    ...RACK.rows.map((r) => ({ x: [RACK.x - 32, RACK.x + 32], y: [RACK.y + r - DOWEL_TOP, RACK.y + r - DOWEL_TOP] })),
   ],
   study: [
     { x: [ST + 142, ST + 312], y: [DESK_Y, DESK_Y] }, // desk, right of the lamp

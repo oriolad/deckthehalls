@@ -15,6 +15,7 @@ import {
   PREVIEW_STAIRS_ART,
   PREVIEW_STEPS,
   PREVIEW_TABLE,
+  ROLL_RISE,
   SCENES,
   STEPS,
   TABLE,
@@ -23,6 +24,7 @@ import {
   constrain,
   garlandPoints,
   isOnFloor,
+  onRackDowel,
   randomSpot,
   sceneAt,
   sceneMarkup,
@@ -84,7 +86,7 @@ const BOOKNOOK_HINT = 'Tap to add · drag onto a shelf, the side table or the fl
 const PORCH_HINT = 'Tap to add · drag onto the lawn or the doorstep';
 const ATTIC_HINT = 'Tap to add · drag onto the trunk, the boxes or the floor';
 const KIDSROOM_HINT = 'Tap to add · drag onto a bunk, the toy shelf or the floor';
-const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf or the floor';
+const CRAFTROOM_HINT = 'Tap to add · drag onto the worktable, the shelf, the paper rack or the floor';
 const STUDY_HINT = 'Tap to add · drag onto the desk, a shelf or the floor';
 // Item kinds drawn over fixed scene geometry (in the room and in tray previews).
 const KIND_GEOMETRY = {
@@ -286,6 +288,8 @@ window.addEventListener('click', (e) => e.detail === 0 && e.target.closest('butt
 const catOf = (it) => ITEMS[it.type].cat;
 const layerAt = (cat, y, scene) => (isOnFloor(cat, y, scene) ? 'floor' : (CAT[cat].layer ?? cat));
 const layerOfItem = (it) => layerAt(catOf(it), it.y, sceneAt(it.x));
+/** How far an item is drawn above its spot: things standing on the paper rack sit on the rolls when paper is loaded. */
+const liftOf = (it) => (onRackDowel(it.x, it.y) && layerOfItem(it) === 'floor' && state.items.some((p) => catOf(p) === 'paperrolls') ? ROLL_RISE : 0);
 const isGarland = (cat) => CAT[cat].kind === 'garland';
 const isSlot = (cat) => !!CAT[cat].slot;
 const byUid = (uid) => state.items.find((it) => it.uid === uid);
@@ -433,7 +437,7 @@ function itemInner(it) {
 function itemTransform(it) {
   const cat = catOf(it);
   if (CAT[cat].kind) return ''; // garlands, runners, tablecloths and bookcase trims are drawn in world coordinates
-  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round(it.y * 10) / 10})`;
+  const tf = `translate(${Math.round(it.x * 10) / 10} ${Math.round((it.y - liftOf(it)) * 10) / 10})`;
   return CAT[cat].scale ? `${tf} scale(${CAT[cat].scale})` : tf;
 }
 
@@ -1014,7 +1018,7 @@ mapView.style.setProperty('--aspect', MAP_ASPECT);
 function openMap() {
   if (ui.panning || ui.drag) return;
   if (ui.selected) select(null);
-  const items = state.items.map((it) => ({ ...it, scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
+  const items = state.items.map((it) => ({ ...it, y: it.y - liftOf(it), scene: sceneAt(it.x), cat: catOf(it), layer: layerOfItem(it) }));
   const labels = SCENES.map((s) => {
     const { left, top } = labelSpot(s.id);
     const here = s.id === state.scene;
