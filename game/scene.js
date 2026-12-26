@@ -169,6 +169,8 @@ const DESK_Y = 376; // top of the study desk
 const CAT_TREE = { condo: 384, shelf: 290, cradle: 206 }; // local: tops of the condo and the shelf, the cradle's rim
 const VANITY_Y = 372; // top of the grooming vanity
 const GROOM_MIRROR = { x: 322, y: 262, rx: 44, ry: 56 }; // local; low enough to clear the nav button
+const NIGHT_LIGHT = { x: 228, y: 431 }; // local: middle of the moon night light plugged in low under the window
+const CAT_WINDOW = { x: 200, y: 206 }; // local: middle of the arched window, where the moonlight comes in
 export const CAT_PERCHES = {
   top: { x: CT + 120, y: CAT_TREE.cradle + 2, from: 'shelf', hit: [CT + 8, 110, CT + 172, 254] },
   shelf: { x: CT + 52, y: CAT_TREE.shelf, from: 'condo', hit: [CT + 8, 250, CT + 108, 340] },
@@ -1327,8 +1329,14 @@ ${platform(14, 110, condo)}${platform(10, 100, shelf)}
 <path d="${HEART_PATH}" transform="translate(${mx} ${my - ry - 9}) scale(1.2)" fill="#ff6fa8" stroke="#fff" stroke-width=".8"/>`;
   // Paw prints trot up the wall to the window.
   const paws = [[198, 440, -8], [220, 404, 12], [196, 368, -8], [218, 332, 12], [196, 296, -8]].map(([x, y, d]) => pawPrint(x, y, d, '#fff')).join('');
+  // A moon night light plugged in low on the wall; it lights up when the cat is put to bed (CSS `.catnight`).
+  const { x: nx, y: ny } = NIGHT_LIGHT;
+  const nightLight = `<rect x="${nx - 12}" y="${ny - 17}" width="24" height="34" rx="5" fill="#f4efe6" stroke="#cfc6b6" stroke-width="1"/>
+<circle cx="${nx}" cy="${ny - 1}" r="10.5" class="nl-dome" fill="#fffaf0" stroke="#e3d6b8" stroke-width="1"/>
+<path class="nl-moon" d="M${nx + 3} ${ny - 9}A8 8 0 0 0 ${nx + 3} ${ny + 7}A10 10 0 0 1 ${nx + 3} ${ny - 9}Z" fill="#eadfb8"/>
+<circle cx="${nx}" cy="${ny + 13}" r="1.4" fill="#cfc6b6"/>`;
   return `<ellipse cx="${CT + 200}" cy="320" rx="230" ry="250" fill="url(#warm)"/>
-<g transform="translate(${CT} 0)"><g id="art-catroom-wall"><g opacity=".16">${paws}</g>${mirror}</g>
+<g transform="translate(${CT} 0)"><g id="art-catroom-wall"><g opacity=".16">${paws}</g>${mirror}${nightLight}</g>
 <g id="art-catroom-tree">${tree}</g><g id="art-catroom-vanity">${vanity}</g></g>`;
 }
 
@@ -1366,6 +1374,19 @@ export function nameSignMarkup(name, max) {
 
 /** Tapping the vanity mirror opens the grooming corner. */
 const SALON_SPOT = `<rect class="spot" data-salon="" role="button" tabindex="0" aria-label="Groom the cat at the mirror" x="${CT + GROOM_MIRROR.x - 58}" y="${GROOM_MIRROR.y - 70}" width="116" height="140" fill="transparent"/>`;
+const NIGHT_SPOT = `<rect class="spot" data-nightlight="" role="button" tabindex="0" aria-label="Night light: put the cat to bed, or wake it up" x="${CT + NIGHT_LIGHT.x - 28}" y="${NIGHT_LIGHT.y - 36}" width="56" height="76" fill="transparent"/>`;
+
+// Bedtime in the cat room: the room goes dark blue, except where the night light glows and moonlight comes in the
+// window. Faded in and out by CSS (`.catnight`); drawn over everything in the room but the selection.
+const NIGHT_X = SCENE.catroom.x;
+const NIGHT_W = SCENE.catroom.w;
+const NIGHT_DEFS = `<radialGradient id="night-hole"><stop offset=".2" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="nightlight-glow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+<radialGradient id="moonbeam"><stop offset="0" stop-color="#bcd4ff" stop-opacity=".2"/><stop offset="1" stop-color="#bcd4ff" stop-opacity="0"/></radialGradient>
+<mask id="catroom-night-m" maskUnits="userSpaceOnUse" x="${NIGHT_X}" y="0" width="${NIGHT_W}" height="${VIEW_H}"><rect x="${NIGHT_X}" width="${NIGHT_W}" height="${VIEW_H}" fill="#fff"/>
+<circle cx="${CT + NIGHT_LIGHT.x}" cy="${NIGHT_LIGHT.y}" r="90" fill="url(#night-hole)"/><circle cx="${CT + CAT_WINDOW.x}" cy="${CAT_WINDOW.y}" r="120" fill="url(#night-hole)" opacity=".6"/></mask>`;
+const CATROOM_NIGHT = `<g id="catroom-night"><rect x="${NIGHT_X}" width="${NIGHT_W}" height="${VIEW_H}" fill="#0b1433" opacity=".6" mask="url(#catroom-night-m)"/>
+<circle cx="${CT + CAT_WINDOW.x}" cy="${CAT_WINDOW.y}" r="130" fill="url(#moonbeam)"/><circle cx="${CT + NIGHT_LIGHT.x}" cy="${NIGHT_LIGHT.y}" r="80" fill="url(#nightlight-glow)"/></g>`;
 
 // ---------- kids' bath ----------
 
@@ -1972,6 +1993,7 @@ export function sceneMarkup() {
 <clipPath id="firebox-clip"><path d="M136 470 V378 Q136 352 162 352 H238 Q264 352 264 378 V470Z"/></clipPath>
 ${ITEM_DEFS}
 <mask id="moon-m"><circle cx="92" cy="74" r="11" fill="#fff"/><circle cx="97" cy="70" r="10" fill="#000"/></mask>
+${NIGHT_DEFS}
 <clipPath id="cam-clip"><rect id="cam-rect" width="${VIEW_W}" height="${VIEW_H}"/></clipPath>
 </defs>
 <g clip-path="url(#cam-clip)">
@@ -1980,7 +2002,7 @@ ${ITEM_DEFS}
 <g id="art-porch">${porch()}</g><g id="room-porch"></g><g id="art-porch-snow">${porchSnow()}</g>
 <g id="art-backyard">${backyard()}</g><g id="room-backyard"></g><g id="art-snowman" transform="translate(${SNOWMAN.x} ${SNOWMAN.y})">${SNOWMAN_ART}</g>
 <g id="art-wings">${SCENES.filter((s) => !ROOM_FURNITURE[s.id]).map((s) => wingsArt(s.id)).join('')}</g><g id="art-backyard-snow">${backyardSnow()}</g>
-<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}${SALON_SPOT}</g>
-${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}<g id="l-sel"></g>
+<g id="room-chandeliers"></g><g id="exits">${exitsMarkup()}${SALON_SPOT}${NIGHT_SPOT}</g>
+${LAYER_ORDER.map((k) => `<g id="l-${k}"></g>${k === 'floor' ? '<g id="l-cat"></g>' : ''}`).join('')}${CATROOM_NIGHT}<g id="l-sel"></g>
 </g>`;
 }

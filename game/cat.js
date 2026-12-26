@@ -1,7 +1,8 @@
 // The house cat: trots after you from room to room, purrs out hearts when petted and, in the kitchen, eats
 // the treats and dinners you give it. In the cat room it climbs its tree, sits in the window, pounces on the
-// yarn you toss and hops up on the vanity to be groomed. It draws in its own scene layer, in front of the
-// decorations standing on the floor; its food bowl lives on the kitchen floor. How it looks is in catlook.js.
+// yarn you toss, hops up on the vanity to be groomed and, put to bed with the night light, curls up asleep in
+// the cradle on top of its tree. It draws in its own scene layer, in front of the decorations standing on the
+// floor; its food bowl lives on the kitchen floor. How it looks is in catlook.js.
 import { catPoses } from './catlook.js';
 import { CAT_PERCHES, SCENES, VIEW_W } from './scene.js';
 
@@ -27,6 +28,8 @@ const MEAL = {
 };
 const YARN = { bats: 3, hearts: 4, r: 9 }; // pounces before the cat is done with the yarn, the hearts it gives you then, the ball's radius
 const YARN_COLORS = ['#ff6fa8', '#2e9e55', '#d62839', '#2f6fdc', '#e8b931', '#8e4bc4'];
+const BED = 'top'; // the perch the cat sleeps on: the cradle on top of the cat tree
+const ZZZ_MS = 1500; // how often a "z" floats up from the sleeping cat
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -64,9 +67,10 @@ function yarnArt(c) {
 
 /**
  * Put the cat in `layer`, looking like `look`. `onHeart` runs once for every heart it gives you; `onAte(kind)`
- * when it finishes a treat or a bowl of food; `onPlayed` when it is done chasing the yarn.
+ * when it finishes a treat or a bowl of food; `onPlayed` when it is done chasing the yarn; `onWake` when something
+ * wakes it from its sleep.
  */
-export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
+export function createCat(layer, { look, onHeart, onAte, onPlayed, onWake }) {
   layer.innerHTML = `<g class="cat"></g><g class="cat-bowl" transform="translate(${BOWL.x} ${BOWL.y}) scale(1.2)"></g><g class="cat-treats"></g><g class="cat-toys"></g><g class="cat-fx"></g>`;
   const [el, bowlEl, treatsEl, toysEl, fxEl] = layer.children;
   const cat = {
@@ -76,7 +80,7 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     y: FLOOR_Y,
     perch: null, // the perch it is sitting on, off the floor
     dir: 1,
-    mode: 'sit', // sit | pet | walk | run | eat | leap | crouch
+    mode: 'sit', // sit | pet | walk | run | eat | leap | crouch | sleep
     target: 0,
     task: null, // { kind, x, el?, ready } — a treat or the bowl the cat is heading for or eating; { kind: 'yarn', bats } while playing
   };
@@ -94,6 +98,8 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
   let heartTimers = [];
   let lastHeart = 0;
   let yarn = null; // { el, spin, x, angle, raf } the ball of yarn on the floor
+  let bedtime = false; // put to bed: on its way there or curled up asleep
+  let zzzTimer = 0;
 
   const setBowl = (n) => {
     kibble = n;
@@ -243,14 +249,14 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     leap(inRoom(cat.x + side * 60, 0, PERCH[cat.perch].room), FLOOR_Y, null, next);
   }
 
-  /** Hop from perch to perch along `ids`, then sit there. */
-  function hops(ids) {
+  /** Hop from perch to perch along `ids`, then do `next` there. */
+  function hops(ids, next) {
     const p = PERCH[ids[0]];
     leap(p.x, p.y, p.id, () => {
-      if (ids.length === 1) return settle('sit');
+      if (ids.length === 1) return next();
       cat.mode = 'sit';
       draw();
-      planTimer = setTimeout(() => hops(ids.slice(1)), HOP_PAUSE);
+      planTimer = setTimeout(() => hops(ids.slice(1), next), HOP_PAUSE);
     });
   }
 
@@ -261,20 +267,49 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     return chain;
   }
 
-  /** Make its way up (or down) to perch `id`. */
-  function climb(id) {
+  /** Make its way up (or down) to perch `id`, then do `next` (or sit down). */
+  function climb(id, next = () => settle('sit')) {
     stop();
-    if (cat.perch === id) return settle('sit');
+    if (cat.perch === id) return next();
     const chain = chainTo(id);
     const at = chain.indexOf(cat.perch);
-    if (at >= 0) return hops(chain.slice(at + 1));
+    if (at >= 0) return hops(chain.slice(at + 1), next);
     // Higher up the same tree: just drop down to it.
-    if (cat.perch && chainTo(cat.perch).includes(id)) return hops([id]);
+    if (cat.perch && chainTo(cat.perch).includes(id)) return hops([id], next);
     const first = PERCH[chain[0]];
     hopDown(first.x, () => {
       const side = Math.sign(cat.x - first.x) || -cat.dir;
-      go(inRoom(first.x + side * LAUNCH), WALK, () => hops(chain));
+      go(inRoom(first.x + side * LAUNCH), WALK, () => hops(chain, next));
     });
+  }
+
+  // ---------- sleep ----------
+
+  /** Curl up where it is and doze, little "z"s floating up, until something wakes it. */
+  function curlUp() {
+    cat.mode = 'sleep';
+    draw();
+    clearInterval(zzzTimer);
+    zzz();
+    zzzTimer = setInterval(zzz, ZZZ_MS);
+  }
+
+  /** Out of bed (no-op when it isn't): returns whether it was put to bed. */
+  function rouse() {
+    if (!bedtime) return false;
+    bedtime = false;
+    clearInterval(zzzTimer);
+    onWake();
+    return true;
+  }
+
+  /** Woken where it is: a happy stretch and some hearts. */
+  function wakeUp() {
+    if (!rouse()) return false;
+    interrupt();
+    settle('pet', 2000);
+    showHearts(2);
+    return true;
   }
 
   function eat(t) {
@@ -399,16 +434,35 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
 
   const showHearts = (n) => (heartTimers = Array.from({ length: n }, (_, i) => setTimeout(heart, i * 160)));
 
+  function zzz() {
+    const g = svgEl('g');
+    g.setAttribute('class', 'zzz-fx');
+    g.setAttribute('transform', `translate(${r1(cat.x + cat.dir * 26)} ${r1(cat.y - 40)}) scale(${r1(rand(0.75, 1.1))})`);
+    const z = 'M-5 -6H5L-5 6H5';
+    g.innerHTML = `<g style="--dx:${r1(cat.dir * rand(8, 24))}px"><path d="${z}" stroke="#3d4b7a" stroke-width="4.6"/><path d="${z}" stroke="#eef3ff" stroke-width="2.4"/></g>`;
+    fxEl.append(g);
+    setTimeout(() => g.remove(), 2700);
+  }
+
   return {
-    /** A game opened in `sceneId` with `view` ([x0, x1]) on screen: the cat is sitting somewhere on the floor, next to an empty bowl. */
-    enter(sceneId, view) {
+    /**
+     * A game opened in `sceneId` with `view` ([x0, x1]) on screen: the cat is sitting somewhere on the floor, next
+     * to an empty bowl, or, `asleep`, curled up in its bed.
+     */
+    enter(sceneId, view, asleep = false) {
       interrupt();
       dropTask();
       dropYarn();
       heartTimers.forEach(clearTimeout); // a meal's hearts belong to the game it was eaten in
+      clearInterval(zzzTimer);
       setBowl(0);
       cat.room = sceneId;
       cat.view = view;
+      bedtime = asleep && PERCH[BED].room === sceneId;
+      if (bedtime) {
+        Object.assign(cat, { x: PERCH[BED].x, y: PERCH[BED].y, perch: BED, dir: 1 });
+        return curlUp();
+      }
       cat.x = rand(view[0] + 120, view[1] - 120);
       cat.y = FLOOR_Y;
       cat.perch = null;
@@ -417,6 +471,7 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     },
     /** You moved to another room, now showing `view`: the cat runs after you. */
     follow(sceneId, view) {
+      rouse();
       interrupt();
       dropTask();
       dropYarn();
@@ -429,14 +484,14 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     /** The view moved within the room (another section, or the phone turned): the cat comes along if it's left behind. */
     look(view) {
       cat.view = view;
-      if (cat.task || (cat.x >= view[0] + MARGIN && cat.x <= view[1] - MARGIN)) return;
+      if (bedtime || cat.task || (cat.x >= view[0] + MARGIN && cat.x <= view[1] - MARGIN)) return;
       interrupt();
       chase();
     },
 
-    /** You tapped the room at (x, y): the cat comes over, or up onto the perch you tapped, unless it's busy. */
+    /** You tapped the room at (x, y): the cat comes over, or up onto the perch you tapped, unless it's busy or in bed. */
     comeTo(x, y) {
-      if (cat.task) return;
+      if (cat.task || bedtime) return;
       const perch = PERCHES.find((p) => p.room === cat.room && x >= p.hit[0] && x <= p.hit[2] && y >= p.hit[1] && y <= p.hit[3]);
       if (perch) return climb(perch.id);
       const to = inRoom(x);
@@ -445,14 +500,28 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
 
     /** Off to the grooming vanity, unless it's busy. */
     groom() {
+      rouse();
       if (!cat.task && PERCH.vanity.room === cat.room) climb('vanity');
     },
+
+    /** Bedtime: off up to its bed to curl up asleep, leaving whatever it was doing. */
+    sleep() {
+      interrupt();
+      dropTask();
+      dropYarn();
+      bedtime = true;
+      climb(BED, curlUp);
+    },
+
+    /** Wake it from its sleep (or on its way to bed) for a stretch and a cuddle. */
+    wake: wakeUp,
 
     /** A tap or stroke: the cat stops for a cuddle and purrs out a heart. */
     pet() {
       const now = performance.now();
       if (now - lastHeart < STROKE_MS) return;
       lastHeart = now;
+      if (wakeUp()) return;
       if (!cat.task) {
         interrupt();
         settle('pet', 1400);
@@ -487,6 +556,7 @@ export function createCat(layer, { look, onHeart, onAte, onPlayed }) {
     /** Toss a fresh ball of yarn across the floor for the cat to chase. Returns false while it is eating. */
     tossYarn() {
       if (cat.task && cat.task.kind !== 'yarn') return false;
+      rouse();
       interrupt();
       dropTask();
       dropYarn();

@@ -145,7 +145,7 @@ export const cleanName = (s) => [...s.replace(/\s/g, ' ')].slice(0, NAME_MAX).jo
 /** The name the cat answers to (its default when left blank). */
 export const nameOf = (cat) => cat.name.trim() || DEFAULT_NAME;
 
-/** The cat's state from a save (hearts, last dinner and looks), with anything missing or unusable at its start. */
+/** The cat's state from a save (hearts, last dinner, looks and whether it is asleep), with anything missing or unusable at its start. */
 export function normalizeCat(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
   return {
@@ -157,6 +157,7 @@ export function normalizeCat(saved) {
     coat: COAT[s.coat] ? s.coat : START.coat,
     outfit: OUTFIT[s.outfit] ? s.outfit : START.outfit,
     outfitColor: HEX.test(s.outfitColor) ? s.outfitColor : START.outfitColor,
+    asleep: s.asleep === true,
   };
 }
 
@@ -197,11 +198,15 @@ function paletteOf(look) {
   };
 }
 
-function head(x, y, happy, P) {
+/** The head; `face` is 'open', 'happy' (eyes squeezed shut, cheeks pink) or 'asleep' (eyes closed). */
+function head(x, y, face, P) {
   const { fur, edge, marks, coat, ink } = P;
-  const eyes = happy
+  const eyes = face === 'happy'
     ? `<path d="M-8.5 0Q-6 -3.6 -3.5 0M3.5 0Q6 -3.6 8.5 0" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
 <ellipse cx="-9.6" cy="4.6" rx="2.8" ry="1.6" fill="${PINK}" opacity=".85"/><ellipse cx="9.6" cy="4.6" rx="2.8" ry="1.6" fill="${PINK}" opacity=".85"/>`
+    : face === 'asleep'
+    ? `<path d="M-8.5 -1Q-6 1.8 -3.5 -1M3.5 -1Q6 1.8 8.5 -1" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="-9.6" cy="4.6" rx="2.8" ry="1.6" fill="${PINK}" opacity=".5"/><ellipse cx="9.6" cy="4.6" rx="2.8" ry="1.6" fill="${PINK}" opacity=".5"/>`
     : `<g class="cat-eyes">${[-6, 6]
         .map((ex) => (P.iris ? `<ellipse cx="${ex}" cy="-1" rx="2.7" ry="3.4" fill="${P.iris}"/><ellipse cx="${ex}" cy="-1" rx="1.1" ry="2.8" fill="${INK}"/>` : `<ellipse cx="${ex}" cy="-1" rx="2.5" ry="3.3" fill="${INK}"/>`))
         .join('')}<circle cx="-5.1" cy="-2.3" r=".95" fill="#fff"/><circle cx="6.9" cy="-2.3" r=".95" fill="#fff"/></g>`;
@@ -248,7 +253,7 @@ function standing(P, eating, low = 0) {
   return `<ellipse rx="28" ry="3.6" fill="#000" opacity=".22"/>
 ${tail(-21, -27 + low, tailPath, P)}${legs(false)}
 <g class="cat-body"><ellipse cy="${-25 + low}" rx="24" ry="11.5" fill="${fur}" stroke="${edge}" stroke-width="1.2"/>${marking}${belly}</g>
-${legs(true)}${eating ? head(28, -17, true, P) : head(24, -38 + low, false, P)}`;
+${legs(true)}${eating ? head(28, -17, 'happy', P) : head(24, -38 + low, 'open', P)}`;
 }
 
 function sitting(P, happy) {
@@ -262,18 +267,33 @@ ${tail(-14, -4, 'M0 0C-12 1 -20 -6 -18 -18', P)}
 ${stripes}<path d="${chest}" fill="${P.cream}"/></g>
 <ellipse cx="-16" cy="-2.4" rx="7" ry="2.8" fill="${fur}" stroke="${edge}" stroke-width="1"/>
 ${leg(2, -17, 17, '', P.limb, P.paw, P.limbEdge)}${leg(9.5, -17, 17, '', P.limb, P.paw, P.limbEdge)}
-${head(3, -44, happy, P)}`;
+${head(3, -44, happy ? 'happy' : 'open', P)}`;
+}
+
+/** Curled up asleep: head resting on its front paws, tail wrapped round the front. */
+function sleeping(P) {
+  const { fur, edge, marks, coat } = P;
+  const marking = {
+    tabby: `<path d="M-16 -20Q-13 -15 -15 -10M-8 -21.6Q-5 -16 -7 -11M0 -21.4Q3 -16 1 -11" fill="none" stroke="${marks}" stroke-width="2.2" stroke-linecap="round"/>`,
+    patches: `<ellipse cx="-11" cy="-15" rx="7.4" ry="5" fill="${marks}"/>`,
+    tuxedo: `<ellipse cx="4" cy="-3.6" rx="14" ry="3.4" fill="${P.cream}"/>`,
+  }[coat] ?? '';
+  return `<ellipse rx="28" ry="3.6" fill="#000" opacity=".22"/>
+<g class="cat-body"><ellipse cx="-3" cy="-11" rx="23" ry="11" fill="${fur}" stroke="${edge}" stroke-width="1.2"/>${marking}</g>
+${tail(-24, -5, 'M0 0C-2 6 8 8 20 7C30 6 36 5 40 2', P)}
+<ellipse cx="18" cy="-2.4" rx="7" ry="2.8" fill="${P.paw}" stroke="${P.limbEdge}" stroke-width="1"/>
+<g transform="rotate(-8 16 -12)">${head(16, -12, 'asleep', P)}</g>`;
 }
 
 /** The artwork for every pose of one look (`leap` and `crouch` are animated from their own CSS classes). */
 export function catPoses(look) {
   const P = paletteOf(look);
   const stand = standing(P, false);
-  return { sit: sitting(P, false), pet: sitting(P, true), walk: stand, run: stand, leap: stand, eat: standing(P, true), crouch: standing(P, false, 8) };
+  return { sit: sitting(P, false), pet: sitting(P, true), walk: stand, run: stand, leap: stand, eat: standing(P, true), crouch: standing(P, false, 8), sleep: sleeping(P) };
 }
 
 /** The cat sitting, happy or not, for previews. */
 export const catSitting = (look, happy = false) => sitting(paletteOf(look), happy);
 
 /** Just the head, for outfit previews. */
-export const catHead = (look) => head(0, 0, false, paletteOf(look));
+export const catHead = (look) => head(0, 0, 'open', paletteOf(look));

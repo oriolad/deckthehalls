@@ -37,7 +37,7 @@ const PER_BOX = 3;
 const PAN_MS = 750;
 const DOOR_SLIDE = 80; // how far the view drifts while fading through the front door
 const SWIPE_PX = 60;
-const TAPPABLE = 'button, [data-room], [data-salon]'; // buttons, the rooms drawn on the house map and the cat room's mirror
+const TAPPABLE = 'button, [data-room], [data-salon], [data-nightlight]'; // buttons, the rooms drawn on the house map and the cat room's mirror and night light
 const TAP_SLOP = 8; // px a press may wander and still count as a tap; beyond it, strips scroll instead
 const PET_STROKE = 24; // px a finger strokes the cat for each heart
 const FULL_MS = 2 * 60 * 1000; // after dinner the cat won't eat again for a while
@@ -539,11 +539,13 @@ secPrevBtn.addEventListener('tap', () => showSection(ui.section - 1));
 secNextBtn.addEventListener('tap', () => showSection(ui.section + 1));
 upBtn.addEventListener('tap', () => panTo(floorLinks().up));
 downBtn.addEventListener('tap', () => panTo(floorLinks().down));
-// Doorways in the scenes lead to other rooms; the cat room's mirror opens the grooming corner.
+// Doorways in the scenes lead to other rooms; the cat room's mirror opens the grooming corner and its night light
+// puts the cat to bed.
 svg.addEventListener('tap', (e) => {
   const exit = e.target.closest('.exit');
   if (exit) panTo(exit.dataset.room);
   else if (e.target.closest('[data-salon]')) openSalon();
+  else if (e.target.closest('[data-nightlight]')) toggleNight();
 });
 // Turning the phone swaps between one section and the whole room.
 landscape.addEventListener('change', () => {
@@ -1026,8 +1028,9 @@ function endPointer(e) {
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (e.type === 'pointerup' && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) panBy(dx < 0 ? 1 : -1);
-    // A tap on the room calls the cat over, or up onto its cat tree (unless it went through a doorway or to the mirror).
-    else if (e.type === 'pointerup' && !ui.panning && !salon.open && Math.hypot(dx, dy) < TAP_SLOP) {
+    // A tap on the room calls the cat over, or up onto its cat tree (unless it went through a doorway, to the
+    // mirror or on the night light).
+    else if (e.type === 'pointerup' && !ui.panning && !salon.open && !e.target.closest?.('[data-nightlight]') && Math.hypot(dx, dy) < TAP_SLOP) {
       const p = toSvgPoint(e);
       kitty.comeTo(p.x, p.y);
     }
@@ -1067,7 +1070,30 @@ const kitty = createCat($('#l-cat'), {
   onPlayed() {
     toast(`${nameOf(state.cat)} loves the yarn!`);
   },
+  onWake() {
+    state.cat.asleep = false;
+    renderNight();
+    save();
+    toast(`Good morning, ${nameOf(state.cat)}!`);
+  },
 });
+
+/** The cat room's night light: puts the cat to bed, or wakes it up again. */
+function toggleNight() {
+  if (ui.panning || ui.drag) return;
+  if (state.cat.asleep) return kitty.wake();
+  if (ui.selected) select(null);
+  state.cat.asleep = true;
+  renderNight();
+  save();
+  kitty.sleep();
+  toast(`Goodnight, ${nameOf(state.cat)}!`);
+}
+
+/** With the cat asleep, the cat room is dark but for the night light. */
+function renderNight() {
+  svg.classList.toggle('catnight', state.cat.asleep);
+}
 
 const salon = createSalon($('#salon'), {
   getCat: () => state.cat,
@@ -1406,8 +1432,9 @@ function enterGame(id, saved, section) {
   renderHearts(false);
   renderCatBar();
   renderCatName();
+  renderNight();
   kitty.setLook(state.cat);
-  kitty.enter(state.scene, viewSpan(viewOf(state.scene)));
+  kitty.enter(state.scene, viewSpan(viewOf(state.scene)), state.cat.asleep);
 }
 
 const saveName = (data) => esc(typeof data.name === 'string' && data.name ? data.name : 'My House');
@@ -1541,6 +1568,9 @@ window.addEventListener('keydown', (e) => {
   } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-salon]')) {
     e.preventDefault();
     openSalon();
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-nightlight]')) {
+    e.preventDefault();
+    toggleNight();
   }
 });
 

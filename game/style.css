@@ -207,6 +207,23 @@ body.dragging #cat-bar { opacity: 0; pointer-events: none; }
 .cat.crouch .cat-body { animation: wiggle .16s ease-in-out infinite alternate; }
 .cat.crouch .cat-tail { animation-duration: .35s; }
 @keyframes wiggle { from { transform: translateX(-.8px); } to { transform: translateX(.8px); } }
+/* Asleep: slow breaths, the wrapped tail still; "z"s drift up and fade. */
+.cat.sleep .cat-body { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 2.6s ease-in-out infinite alternate; }
+.cat.sleep .cat-tail { animation: none; }
+@keyframes breathe { to { transform: scale(1.02, 1.08); } }
+.zzz-fx { pointer-events: none; }
+.zzz-fx > g { fill: none; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; animation: zzz-rise 2.6s ease-out forwards; }
+@keyframes zzz-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), -56px) scale(1.3) rotate(-12deg); }
+}
+/* Bedtime in the cat room: the lights fade down and the night light glows. */
+#catroom-night { opacity: 0; transition: opacity 1.6s ease; pointer-events: none; }
+.catnight #catroom-night { opacity: 1; }
+.nl-moon, .nl-dome { transition: fill .8s ease; }
+.catnight .nl-moon { fill: #ffd84a; }
+.catnight .nl-dome { fill: #fff4c8; }
 .heart-fx, .cat-bowl, .cat-treats, .cat-toys { pointer-events: none; }
 .heart-fx path { transform-box: fill-box; transform-origin: center; animation: heart-rise 1.3s ease-out forwards; }
 @keyframes heart-rise {
